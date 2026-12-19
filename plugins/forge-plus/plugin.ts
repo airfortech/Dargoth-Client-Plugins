@@ -1,6 +1,7 @@
 import type { PluginApi, PluginInfo } from "@arkadia/plugin-types";
 import { footerTextCss } from "./src/footerText";
 import { HEADER_CSS } from "./src/headerCss";
+import { SPLIT_PANE_CSS } from "./src/splitPaneCss";
 import { sanitize, type Settings } from "./src/settings";
 import { createSettingsContent } from "./src/settingsWindow";
 import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
@@ -10,7 +11,7 @@ import { WINDOW_MENU_CSS } from "./src/windowMenuCss";
 
 export const stableId = "forge-plus";
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 const STYLE_ID = "forge-plus-style";
 const VITALS_STYLE_ID = "forge-plus-vitals";
 const STORAGE_KEY = "ustawienia";
@@ -33,6 +34,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     const main =
       (s.fixNarrowHeaders ? HEADER_CSS : "") +
       (s.foldWindowButtons ? WINDOW_MENU_CSS : "") +
+      (s.opaqueSplitPane ? SPLIT_PANE_CSS : "") +
       (s.tuneChips
         ? footerTextCss({ labelSize: s.chipsLabelSize, valueSize: s.chipsValueSize, lineHeight: s.chipsLineHeight, rowGap: s.chipsRowGap })
         : "");
@@ -78,7 +80,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   const popup = await api.ui.registerPersistentPopup({
     id: "ustawienia",
     title: "Forge+",
-    initialWidth: 400,
+    initialWidth: 520,
     initialHeight: "70vh",
     createContent: () =>
       createSettingsContent(api, {
