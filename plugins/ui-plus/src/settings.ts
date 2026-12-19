@@ -79,3 +79,18 @@ export function sanitizeCollapsed(raw: unknown, settings: Settings): Collapsed {
   for (const key of WINDOW_KEYS) out[key] = settings[key] === "toBottom" && input[key] === true;
   return out;
 }
+
+/** Zawijanie przycisków okna pod ⋯: wcale | tylko w wąskim oknie | zawsze. */
+export type FoldMode = "off" | "narrow" | "always";
+
+export const FOLD_MODES: { value: FoldMode; label: string }[] = [
+  { value: "off", label: "Bez zawijania" },
+  { value: "narrow", label: "Tylko w wąskim oknie" },
+  { value: "always", label: "Zawsze" },
+];
+
+/** Tryb z pamięci; `true` z wersji 0.4.0 (opcja włącz/wyłącz) znaczy „zawsze”. */
+export function sanitizeFold(raw: unknown): FoldMode {
+  if (raw === true) return "always";
+  return FOLD_MODES.some((m) => m.value === raw) ? (raw as FoldMode) : "off";
+}

@@ -3,7 +3,7 @@
 Opcjonalne poprawki interfejsu klienta. Domyślnie plugin **niczego nie
 zmienia** (okno **UI+** w menu Wtyczki).
 
-## Co robi (0.2.0)
+## Co robi (0.4.2)
 
 ### Separator przewijania
 
@@ -22,6 +22,33 @@ innych pluginów).
 - **Wyłączony.** Panel i linia znikają zupełnie, przewijanie działa jak w zwykłym
   oknie tekstu.
 
+### Elementy stopki zawsze widoczne
+
+Plakietki stopki (stan broni, timer walki, timer rozkazu, poczta...) same się
+chowają, gdy nie mają danych. W oknie UI+ jest lista tych samych elementów, w
+kolejności z ustawień stopki klienta, każdy z polem wyboru. Zaznaczony element
+jest w stopce zawsze: bez danych pokazuje się przyciemniony, z nazwą i kreską
+zamiast wartości, a gdy dane wrócą, zastępuje go prawdziwa plakietka. Dotyczy
+tylko elementów włączonych w ustawieniach stopki klienta. „Przywróć domyślne”
+odznacza wszystkie.
+
+### Zawijaj toolbar (w każdym motywie)
+
+Ustawienia, reset, blokada, pin, osobne okno i zamknij chowają się pod jednym
+przyciskiem ⋯ w nagłówku okna. Klik rozwija pasek pod nagłówkiem; zwija się po
+kliknięciu poza nim, po Escape i po użyciu przycisku. Tryby:
+
+- **Bez zawijania** (domyślnie),
+- **Tylko w wąskim oknie**: zawija nagłówki, które klient uznał za za wąskie i
+  ułożył w dwóch rzędach (klasa `managed-panel__header--stacked`); w szerokim
+  oknie przyciski są na swoim miejscu,
+- **Zawsze**.
+
+Działa w każdym motywie (kolory ze zmiennych klienta, osobna reguła tła dla
+Kuźni). Plugin Forge+ ma tę samą opcję tylko dla Kuźni: gdy jest włączona
+w obu, w Kuźni rządzi Forge+ (UI+ nie dokłada wtedy drugiego ⋯), w pozostałych
+motywach UI+.
+
 ## Uruchomienie lokalnie
 
 ```bash
@@ -39,5 +66,8 @@ samego przeciągania nie przejmuje. Reguły opierają się na elementach klienta
 w głównym oknie `#split-bottom`, `#split-handle`, `#main_text_output_msg_wrapper`,
 w oknach pobocznych `.popup-split-bottom`, `.popup-split-handle` oraz kontenerach
 `.combat-popup__messages` i `.chat-popup__messages`; po zmianie ich nazw w kliencie
-trzeba je poprawić. Schowany panel jest tylko niewidoczny (`visibility`), jego
+trzeba je poprawić. Zastępcze plakietki stopki to dodatkowe dziecko pustego
+`.status-slot[data-footer-id]`, doprowadzane do stanu z ustawień co 0,5 s (klient
+przebudowuje sloty); ich styl bazuje na klasach `chip`, `chip__lab`, `chip__val`.
+Schowany panel jest tylko niewidoczny (`visibility`), jego
 wysokość zostaje, bo klient zapisuje ją jako preferowaną. Okna wyniesione do osobnej karty przeglądarki mogą nie dostać stylu.

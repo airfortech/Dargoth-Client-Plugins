@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULTS, MODES, NOT_COLLAPSED, SCHEMA, WINDOW_KEYS, sanitize, sanitizeCollapsed } from "../src/settings";
+import { DEFAULTS, MODES, NOT_COLLAPSED, SCHEMA, WINDOW_KEYS, sanitize, sanitizeCollapsed, sanitizeFold } from "../src/settings";
 
 const fields = SCHEMA.flatMap((s) => s.fields);
 
@@ -52,5 +52,17 @@ describe("sanitizeCollapsed", () => {
 
   it("śmieci dają brak schowanych", () => {
     for (const raw of [undefined, null, 1, "x", {}, { main: "tak" }]) expect(sanitizeCollapsed(raw, settings)).toEqual(NOT_COLLAPSED);
+  });
+});
+
+describe("sanitizeFold", () => {
+  it("zna trzy tryby, resztę traktuje jak „bez zawijania”", () => {
+    expect(sanitizeFold("off")).toBe("off");
+    expect(sanitizeFold("narrow")).toBe("narrow");
+    expect(sanitizeFold("always")).toBe("always");
+    for (const raw of [undefined, null, false, 3, "x", {}]) expect(sanitizeFold(raw)).toBe("off");
+  });
+  it("wartość `true` z wersji 0.4.0 znaczy „zawsze”", () => {
+    expect(sanitizeFold(true)).toBe("always");
   });
 });
