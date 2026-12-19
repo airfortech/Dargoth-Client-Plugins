@@ -10,6 +10,8 @@ export interface SettingsStore {
   getAlways(): AlwaysChips;
   setAlways(next: AlwaysChips): void;
   /** Przyciski okien schowane pod jednym przyciskiem ⋯. */
+  getCollapse(): boolean;
+  setCollapse(next: boolean): void;
   getFold(): FoldMode;
   setFold(next: FoldMode): void;
 }
@@ -82,6 +84,20 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
     );
   }
 
+  function ModalsSection() {
+    const [on, setOn] = useState<boolean>(store.getCollapse());
+    return h(
+      "div",
+      { className: "popup-section popup-stack" },
+      h("div", { className: "popup-muted" }, "Duże okna (Ustawienia, Wtyczki, Klawisze, Skrypty, Miejsca)"),
+      h(
+        FormField,
+        { hint: "Dodaje w nagłówku przycisk zwijający okno do samego paska z tytułem w prawym górnym rogu okna głównego. Tło znika, więc widać zmiany w grze; przycisk rozwija okno z powrotem. Zamknięte okno otwiera się rozwinięte." },
+        h(Check, { label: "Przycisk zwijania okna", checked: on, onChange: (e: { target: { checked: boolean } }) => { setOn(e.target.checked); store.setCollapse(e.target.checked); } }),
+      ),
+    );
+  }
+
   function SettingsForm() {
     const [values, setValues] = useState<Settings>(store.get());
     const change = (key: WindowKey, value: string) => {
@@ -124,6 +140,7 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
         ),
       ),
       h(WindowsSection),
+      h(ModalsSection),
       h(FooterChipsSection, { always, onChange: changeAlways }),
       h("div", null, h(Button, { variant: "ghost", onClick: reset }, "Przywróć domyślne")),
     );

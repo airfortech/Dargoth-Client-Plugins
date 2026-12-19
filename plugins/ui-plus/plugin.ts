@@ -3,16 +3,20 @@ import { sanitize, sanitizeCollapsed, sanitizeFold, type FoldMode, type Collapse
 import { FOOTER_CHIPS_CSS, sanitizeAlways, syncPlaceholders, type AlwaysChips } from "./src/footerChips";
 import { createSettingsContent } from "./src/settingsWindow";
 import { splitLineCss, watchSplitLineDrag } from "./src/splitLine";
+import { collapsedStack, mainAnchor, startModalCollapse } from "./src/modalCollapse";
+import { modalCollapseCss } from "./src/modalCollapseCss";
 import { startWindowMenu } from "./src/windowMenu";
 import { windowMenuCss } from "./src/windowMenuCss";
 import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
 
 export const stableId = "ui-plus";
 
-const VERSION = "0.4.2";
+const VERSION = "0.5.3";
 const STYLE_ID = "ui-plus-style";
 const MENU_STYLE_ID = "ui-plus-window-menu";
 const FOLD_KEY = "okna";
+const COLLAPSE_STYLE_ID = "ui-plus-modal-collapse";
+const COLLAPSE_KEY = "duzeOkna";
 const CHIPS_STYLE_ID = "ui-plus-chips";
 const CHIPS_KEY = "stopka";
 const CHIPS_POLL_MS = 500;
@@ -20,6 +24,7 @@ const STORAGE_KEY = "ustawienia";
 const COLLAPSED_KEY = "schowane";
 
 let stopDragWatch: (() => void) | undefined;
+let stopModalCollapse: (() => void) | undefined;
 let stopWindowMenu: (() => void) | undefined;
 let chipsTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -44,6 +49,29 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     }
   };
   applyFold();
+
+  let collapse = api.storage.global.get<unknown>(COLLAPSE_KEY, false) === true;
+  // Pasek zwiniętego okna jest w rogu okna głównego, które zmienia położenie
+  // z układem strony, więc styl odświeżamy przy każdym przeglądzie okien.
+  let collapseCss = "";
+  const refreshCollapseCss = () => {
+    const css = modalCollapseCss(mainAnchor(document), collapsedStack(document));
+    if (css === collapseCss) return;
+    collapseCss = css;
+    installStyle(host(), COLLAPSE_STYLE_ID, css);
+  };
+  const applyCollapse = () => {
+    if (collapse) {
+      refreshCollapseCss();
+      stopModalCollapse ??= startModalCollapse(document, refreshCollapseCss);
+    } else {
+      stopModalCollapse?.();
+      stopModalCollapse = undefined;
+      collapseCss = "";
+      removeStyle(host(), COLLAPSE_STYLE_ID);
+    }
+  };
+  applyCollapse();
 
   // Sloty stopki są przebudowywane przez klienta (układ, rozmiar okna), więc
   // zastępcze plakietki doprowadzamy do stanu z ustawień cyklicznie.
@@ -87,6 +115,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     createContent: () =>
       createSettingsContent(api, {
         get: () => settings,
+        getCollapse: () => collapse,
+        setCollapse: (next) => {
+          collapse = next;
+          api.storage.global.set(COLLAPSE_KEY, next);
+          applyCollapse();
+        },
         getFold: () => fold,
         setFold: (next) => {
           fold = next;
@@ -112,11 +146,14 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   return {
     name: "UI+",
     version: VERSION,
-    description: "Opcjonalne poprawki interfejsu: separator przewijania (osobno w głównym oknie, walce, czacie i pozostałych oknach) elementy stopki zawsze widoczne oraz zawijanie toolbara okien. Opcje w oknie UI+ (menu Wtyczki).",
+    description: "Opcjonalne poprawki interfejsu: separator przewijania (osobno w głównym oknie, walce, czacie i pozostałych oknach) elementy stopki zawsze widoczne zawijanie toolbara okien oraz zwijanie dużych okien do nagłówka. Opcje w oknie UI+ (menu Wtyczki).",
   };
 }
 
 export async function destroy(): Promise<void> {
+  stopModalCollapse?.();
+  stopModalCollapse = undefined;
+  removeStyle(host(), COLLAPSE_STYLE_ID);
   stopWindowMenu?.();
   stopWindowMenu = undefined;
   removeStyle(host(), MENU_STYLE_ID);
