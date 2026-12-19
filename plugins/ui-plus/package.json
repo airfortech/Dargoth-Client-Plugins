@@ -1,0 +1,19 @@
+{
+  "name": "ui-plus",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "arkadia-plugin dev",
+    "build": "arkadia-plugin build",
+    "typecheck": "tsc --noEmit",
+    "types": "arkadia-plugin types",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@arkadia/plugin-types": "npm:@dargoth-client/plugin-types",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

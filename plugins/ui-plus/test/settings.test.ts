@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULTS, MODES, NOT_COLLAPSED, SCHEMA, WINDOW_KEYS, sanitize, sanitizeCollapsed } from "../src/settings";
+
+const fields = SCHEMA.flatMap((s) => s.fields);
+
+describe("SCHEMA", () => {
+  it("opisuje każde okno dokładnie raz", () => {
+    expect(fields.map((f) => f.key).sort()).toEqual([...WINDOW_KEYS].sort());
+  });
+
+  it("każde pole oferuje wszystkie tryby", () => {
+    for (const f of fields) expect(f.options.map((o) => o.value)).toEqual(MODES);
+  });
+
+  it("domyślnie plugin niczego nie zmienia", () => {
+    expect(Object.values(DEFAULTS).every((m) => m === "default")).toBe(true);
+  });
+});
+
+describe("sanitize", () => {
+  it("brak albo śmieci: ustawienia domyślne", () => {
+    for (const raw of [undefined, null, 5, "x", [], {}]) expect(sanitize(raw)).toEqual(DEFAULTS);
+  });
+
+  it("zachowuje poprawne tryby, ignoruje złe", () => {
+    expect(sanitize({ main: "off", combat: "toBottom", chat: "nie wiem", other: 3 })).toEqual({
+      main: "off",
+      combat: "toBottom",
+      chat: "default",
+      other: "default",
+    });
+  });
+
+  it("nieznane klucze odpadają", () => {
+    expect("obcy" in sanitize({ obcy: 1 })).toBe(false);
+  });
+
+  it("rozumie format z 0.1.0 (opcje tylko głównego okna)", () => {
+    expect(sanitize({ hideSplitLine: true, splitLineToBottom: true }).main).toBe("off");
+    expect(sanitize({ splitLineToBottom: true }).main).toBe("toBottom");
+    expect(sanitize({ main: "default", hideSplitLine: true }).main).toBe("default");
+  });
+});
+
+describe("sanitizeCollapsed", () => {
+  const settings = { ...DEFAULTS, main: "toBottom" as const, combat: "off" as const };
+
+  it("schowany bywa tylko panel okna w trybie „na sam dół”", () => {
+    const all = { main: true, combat: true, chat: true, other: true };
+    expect(sanitizeCollapsed(all, settings)).toEqual({ main: true, combat: false, chat: false, other: false });
+  });
+
+  it("śmieci dają brak schowanych", () => {
+    for (const raw of [undefined, null, 1, "x", {}, { main: "tak" }]) expect(sanitizeCollapsed(raw, settings)).toEqual(NOT_COLLAPSED);
+  });
+});
