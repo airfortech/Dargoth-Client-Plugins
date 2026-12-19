@@ -74,3 +74,33 @@ function stackRules(anchor: Anchor | null, stack: StackItem[]): string {
     )
     .join("");
 }
+
+const FADED = `body .app-modal:has(> .app-modal__dialog > .app-modal__header > .ui-fade[aria-pressed="true"]):not(#ui-plus)`;
+
+/** Najmniejsze i największe krycie (w procentach), jakie da się ustawić. */
+export const FADE_MIN = 20;
+export const FADE_MAX = 95;
+export const FADE_DEFAULT = 60;
+
+export function clampFade(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(FADE_MAX, Math.max(FADE_MIN, Math.round(value))) : FADE_DEFAULT;
+}
+
+/**
+ * Przezroczyste okno (przycisk z aria-pressed="true"): okno ma zadane krycie, tło
+ * strony znika, a kliknięcia poza oknem przechodzą do gry.
+ */
+export function modalFadeCss(opacityPercent: number): string {
+  return `
+${FADED} {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+${FADED} > .app-modal__dialog {
+  opacity: ${clampFade(opacityPercent) / 100};
+  pointer-events: auto;
+}
+`;
+}

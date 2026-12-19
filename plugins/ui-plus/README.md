@@ -3,7 +3,7 @@
 Opcjonalne poprawki interfejsu klienta. Domyślnie plugin **niczego nie
 zmienia** (okno **UI+** w menu Wtyczki).
 
-## Co robi (0.5.3)
+## Co robi (0.6.0)
 
 ### Separator przewijania
 
@@ -49,7 +49,7 @@ Kuźni). Plugin Forge+ ma tę samą opcję tylko dla Kuźni: gdy jest włączona
 w obu, w Kuźni rządzi Forge+ (UI+ nie dokłada wtedy drugiego ⋯), w pozostałych
 motywach UI+.
 
-### Przycisk zwijania dużych okien
+### Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość
 
 Okna Ustawienia, Wtyczki, Klawisze, Skrypty i Miejsca zakrywają całą stronę
 przyciemnionym tłem, więc zmiany w ustawieniach widać dopiero po ich zamknięciu.
@@ -57,6 +57,12 @@ Z tą opcją w nagłówku okna (przed „×”) jest przycisk ⌃, który zwija 
 paska z tytułem w prawym górnym rogu okna głównego (tekstu gry): tło znika, kliknięcia przechodzą do gry,
 a przycisk ⌄ rozwija okno z powrotem. Kilka zwiniętych okien układa się jedno pod drugim, w kolejności zwijania, a pasek leży pod każdym pełnym oknem. Zamknięte okno otwiera się rozwinięte.
 Escape zamyka okno także zwinięte, o ile fokus jest w nim.
+
+Druga, osobna opcja dodaje obok przycisk przezroczystości (⌃ jest zawsze po jego
+prawej): robi okno przezroczystym o zadanym kryciu (ustawienie „Krycie okna”,
+20-95%, domyślnie 60%) i zdejmuje przyciemnienie tła strony, a kliknięcia poza
+oknem przechodzą do gry. Stan pamiętany jest osobno dla każdego okna, także po
+zamknięciu. Obie opcje działają niezależnie i razem.
 
 ## Uruchomienie lokalnie
 

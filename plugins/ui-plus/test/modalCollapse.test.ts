@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { collapsedStack, mainAnchor, startModalCollapse } from "../src/modalCollapse";
-import { modalCollapseCss } from "../src/modalCollapseCss";
+import { collapsedStack, mainAnchor, startModalCollapse, type ModalToolsOptions } from "../src/modalCollapse";
+import { clampFade, FADE_DEFAULT, modalCollapseCss, modalFadeCss } from "../src/modalCollapseCss";
 
 const MODAL_COLLAPSE_CSS = modalCollapseCss(null);
 
@@ -16,12 +16,20 @@ const modal = (id: string, dialogClass: string) => `
     </div>
   </div>`;
 
+const faded: Record<string, boolean> = {};
+let options: ModalToolsOptions;
+const reset = () => {
+  for (const k of Object.keys(faded)) delete faded[k];
+  options = { collapse: true, fade: false, isFaded: (id) => faded[id] === true, setFaded: (id, on) => { faded[id] = on; } };
+};
+const start = (onScan?: () => void) => startModalCollapse(document, () => options, onScan);
 const buttons = () => document.querySelectorAll(".ui-collapse");
 let stop: () => void;
 
 beforeEach(() => {
+  reset();
   document.body.innerHTML = modal("settings-modal", "app-modal__dialog--xl app-modal__dialog--fill") + modal("qr", "") + modal("rec", "app-modal__dialog--lg");
-  stop = startModalCollapse(document);
+  stop = start();
 });
 afterEach(() => stop());
 
@@ -59,7 +67,7 @@ describe("startModalCollapse", () => {
   it("sprząta po wyłączeniu", () => {
     stop();
     expect(buttons()).toHaveLength(0);
-    stop = startModalCollapse(document);
+    stop = start();
   });
 });
 
@@ -113,7 +121,7 @@ describe("zwinięty pasek w rogu okna głównego", () => {
   it("onScan woła się przy przeglądzie", async () => {
     stop();
     let n = 0;
-    stop = startModalCollapse(document, () => n++);
+    stop = start(() => n++);
     expect(n).toBeGreaterThanOrEqual(1);
   });
 });
@@ -126,7 +134,7 @@ describe("stos zwiniętych okien", () => {
     for (const d of Array.from(document.querySelectorAll<HTMLElement>(".app-modal__dialog"))) {
       d.getBoundingClientRect = () => ({ height: 42 }) as DOMRect;
     }
-    stop = startModalCollapse(document);
+    stop = start();
   };
   const btn = (id: string) => document.querySelector<HTMLButtonElement>(`#${id} .ui-collapse`)!;
 
@@ -165,5 +173,87 @@ describe("stos zwiniętych okien", () => {
     ]);
     expect(css).toMatch(/#settings-modal\.app-modal[^{]*\{\s*top:\s*50px/);
     expect(css).not.toMatch(/#scripts-modal/);
+  });
+});
+
+describe("przycisk przezroczystości", () => {
+  const fadeBtn = (id = "settings-modal") => document.querySelector<HTMLButtonElement>(`#${id} .ui-fade`)!;
+  const restart = () => {
+    stop();
+    stop = start();
+  };
+
+  it("bez opcji nie ma przycisku; z opcją jest tylko w dużych oknach, przed zwijaniem i zamknij", () => {
+    expect(fadeBtn()).toBeNull();
+    options.fade = true;
+    restart();
+    expect(document.querySelectorAll(".ui-fade")).toHaveLength(1);
+    const header = document.querySelector("#settings-modal .app-modal__header")!;
+    const kids = Array.from(header.children).map((c) => (c as HTMLElement).className.split(" ").filter((x) => x.startsWith("ui-") || x === "app-modal__close").join(" "));
+    expect(kids.filter(Boolean)).toEqual(["app-modal__close ui-fade", "app-modal__close ui-collapse", "app-modal__close"]);
+  });
+
+  it("klik przełącza i zapamiętuje stan okna", () => {
+    options.fade = true;
+    restart();
+    fadeBtn().click();
+    expect(fadeBtn().getAttribute("aria-pressed")).toBe("true");
+    expect(faded["settings-modal"]).toBe(true);
+    fadeBtn().click();
+    expect(faded["settings-modal"]).toBe(false);
+  });
+
+  it("stan z pamięci jest przywracany przy dokładaniu przycisku, także po zamknięciu okna", () => {
+    faded["settings-modal"] = true;
+    options.fade = true;
+    restart();
+    expect(fadeBtn().getAttribute("aria-pressed")).toBe("true");
+    document.getElementById("settings-modal")!.dispatchEvent(new Event("app-modal:hidden"));
+    expect(fadeBtn().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("przycisk przezroczystości nie zamyka okna", () => {
+    options.fade = true;
+    restart();
+    expect(fadeBtn().hasAttribute("data-modal-dismiss")).toBe(false);
+  });
+
+  it("wyłączenie opcji zdejmuje tylko ten przycisk, a zwijanie zostaje", () => {
+    options.fade = true;
+    restart();
+    options.fade = false;
+    return new Promise<void>((resolve) => setTimeout(() => {
+      expect(document.querySelectorAll(".ui-fade")).toHaveLength(0);
+      expect(buttons()).toHaveLength(1);
+      resolve();
+    }, 450));
+  });
+
+  it("opcja zwijania wyłączona: tylko przezroczystość", () => {
+    options.collapse = false;
+    options.fade = true;
+    restart();
+    expect(buttons()).toHaveLength(0);
+    expect(document.querySelectorAll(".ui-fade")).toHaveLength(1);
+  });
+});
+
+describe("modalFadeCss", () => {
+  it("nadaje oknu krycie, zdejmuje tło strony i przepuszcza kliknięcia poza oknem", () => {
+    const css = modalFadeCss(60);
+    expect(css).toMatch(/opacity:\s*0\.6;/);
+    expect(css).toMatch(/background:\s*transparent/);
+    expect(css).toMatch(/pointer-events:\s*none/);
+    expect(css).toMatch(/pointer-events:\s*auto/);
+    expect(css).toContain('.ui-fade[aria-pressed="true"]');
+    expect(css).toContain(":not(#ui-plus)");
+    expect(css).not.toContain("!important");
+  });
+
+  it("krycie mieści się w granicach", () => {
+    expect(clampFade(5)).toBe(20);
+    expect(clampFade(500)).toBe(95);
+    expect(clampFade(47.6)).toBe(48);
+    for (const bad of [undefined, null, "x", NaN]) expect(clampFade(bad)).toBe(FADE_DEFAULT);
   });
 });

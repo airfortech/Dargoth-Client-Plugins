@@ -4,19 +4,21 @@ import { FOOTER_CHIPS_CSS, sanitizeAlways, syncPlaceholders, type AlwaysChips } 
 import { createSettingsContent } from "./src/settingsWindow";
 import { splitLineCss, watchSplitLineDrag } from "./src/splitLine";
 import { collapsedStack, mainAnchor, startModalCollapse } from "./src/modalCollapse";
-import { modalCollapseCss } from "./src/modalCollapseCss";
+import { clampFade, FADE_DEFAULT, modalCollapseCss, modalFadeCss } from "./src/modalCollapseCss";
 import { startWindowMenu } from "./src/windowMenu";
 import { windowMenuCss } from "./src/windowMenuCss";
 import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
 
 export const stableId = "ui-plus";
 
-const VERSION = "0.5.3";
+const VERSION = "0.6.0";
 const STYLE_ID = "ui-plus-style";
 const MENU_STYLE_ID = "ui-plus-window-menu";
 const FOLD_KEY = "okna";
 const COLLAPSE_STYLE_ID = "ui-plus-modal-collapse";
 const COLLAPSE_KEY = "duzeOkna";
+const FADE_KEY = "przezroczystosc";
+const FADED_KEY = "przezroczyste";
 const CHIPS_STYLE_ID = "ui-plus-chips";
 const CHIPS_KEY = "stopka";
 const CHIPS_POLL_MS = 500;
@@ -50,28 +52,49 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   };
   applyFold();
 
+  // Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość.
   let collapse = api.storage.global.get<unknown>(COLLAPSE_KEY, false) === true;
+  const storedFade = api.storage.global.get<{ enabled?: unknown; opacity?: unknown }>(FADE_KEY, {});
+  let fade = storedFade?.enabled === true;
+  let fadeOpacity = storedFade?.opacity === undefined ? FADE_DEFAULT : clampFade(storedFade.opacity);
+  const faded: Record<string, boolean> = { ...api.storage.global.get<Record<string, boolean>>(FADED_KEY, {}) };
+
   // Pasek zwiniętego okna jest w rogu okna głównego, które zmienia położenie
   // z układem strony, więc styl odświeżamy przy każdym przeglądzie okien.
-  let collapseCss = "";
-  const refreshCollapseCss = () => {
-    const css = modalCollapseCss(mainAnchor(document), collapsedStack(document));
-    if (css === collapseCss) return;
-    collapseCss = css;
-    installStyle(host(), COLLAPSE_STYLE_ID, css);
+  let toolsCss = "";
+  const refreshToolsCss = () => {
+    const css =
+      (collapse ? modalCollapseCss(mainAnchor(document), collapsedStack(document)) : "") +
+      (fade ? modalFadeCss(fadeOpacity) : "");
+    if (css === toolsCss) return;
+    toolsCss = css;
+    if (css) installStyle(host(), COLLAPSE_STYLE_ID, css);
+    else removeStyle(host(), COLLAPSE_STYLE_ID);
   };
-  const applyCollapse = () => {
-    if (collapse) {
-      refreshCollapseCss();
-      stopModalCollapse ??= startModalCollapse(document, refreshCollapseCss);
+  const applyModalTools = () => {
+    if (collapse || fade) {
+      refreshToolsCss();
+      stopModalCollapse ??= startModalCollapse(
+        document,
+        () => ({
+          collapse,
+          fade,
+          isFaded: (id) => faded[id] === true,
+          setFaded: (id, on) => {
+            faded[id] = on;
+            api.storage.global.set(FADED_KEY, faded);
+          },
+        }),
+        refreshToolsCss,
+      );
     } else {
       stopModalCollapse?.();
       stopModalCollapse = undefined;
-      collapseCss = "";
+      toolsCss = "";
       removeStyle(host(), COLLAPSE_STYLE_ID);
     }
   };
-  applyCollapse();
+  applyModalTools();
 
   // Sloty stopki są przebudowywane przez klienta (układ, rozmiar okna), więc
   // zastępcze plakietki doprowadzamy do stanu z ustawień cyklicznie.
@@ -115,11 +138,14 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     createContent: () =>
       createSettingsContent(api, {
         get: () => settings,
-        getCollapse: () => collapse,
-        setCollapse: (next) => {
-          collapse = next;
-          api.storage.global.set(COLLAPSE_KEY, next);
-          applyCollapse();
+        getModalTools: () => ({ collapse, fade, opacity: fadeOpacity }),
+        setModalTools: (next) => {
+          collapse = next.collapse;
+          fade = next.fade;
+          fadeOpacity = clampFade(next.opacity);
+          api.storage.global.set(COLLAPSE_KEY, collapse);
+          api.storage.global.set(FADE_KEY, { enabled: fade, opacity: fadeOpacity });
+          applyModalTools();
         },
         getFold: () => fold,
         setFold: (next) => {

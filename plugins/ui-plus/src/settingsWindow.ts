@@ -1,6 +1,14 @@
 import type { PluginApi } from "@arkadia/plugin-types";
+import { clampFade, FADE_MAX, FADE_MIN } from "./modalCollapseCss";
 import { chipsInClientOrder, sanitizeAlways, type AlwaysChips, type FooterChip } from "./footerChips";
 import { DEFAULTS, FOLD_MODES, SCHEMA, sanitize, sanitizeFold, type FoldMode, type Settings, type WindowKey } from "./settings";
+
+/** Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość (z krytem w %). */
+export interface ModalTools {
+  collapse: boolean;
+  fade: boolean;
+  opacity: number;
+}
 
 export interface SettingsStore {
   get(): Settings;
@@ -10,8 +18,8 @@ export interface SettingsStore {
   getAlways(): AlwaysChips;
   setAlways(next: AlwaysChips): void;
   /** Przyciski okien schowane pod jednym przyciskiem ⋯. */
-  getCollapse(): boolean;
-  setCollapse(next: boolean): void;
+  getModalTools(): ModalTools;
+  setModalTools(next: ModalTools): void;
   getFold(): FoldMode;
   setFold(next: FoldMode): void;
 }
@@ -19,7 +27,7 @@ export interface SettingsStore {
 /** Treść okna ustawień: formularz rysowany ze SCHEMA, zmiany od razu na stronie. */
 export function createSettingsContent(api: PluginApi, store: SettingsStore) {
   const { createElement: h, useState, useEffect } = api.ui.react;
-  const { Field: FormField, Select, Button, Notice, Check } = api.ui.components;
+  const { Field: FormField, Select, Button, Notice, Check, Input } = api.ui.components;
 
   /** Elementy stopki w kolejności z ustawień stopki klienta, każdy z polem „zawsze”. */
   function FooterChipsSection({ always, onChange }: { always: AlwaysChips; onChange: (next: AlwaysChips) => void }) {
@@ -84,8 +92,38 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
     );
   }
 
+  /** Pole liczbowe: wpisywany tekst jest zatwierdzany po wyjściu z pola albo Enterem. */
+  function PercentField({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
+    const [text, setText] = useState(String(value));
+    useEffect(() => setText(String(value)), [value]);
+    const commit = () => {
+      const n = Number(text.replace(",", "."));
+      if (text.trim() !== "" && Number.isFinite(n)) onCommit(n);
+      else setText(String(value));
+    };
+    return h(
+      FormField,
+      { label: `Krycie okna (%)`, hint: `Od ${FADE_MIN} do ${FADE_MAX}. Im mniej, tym okno bardziej przezroczyste.` },
+      h(Input, {
+        type: "number",
+        value: text,
+        min: FADE_MIN,
+        max: FADE_MAX,
+        step: 5,
+        onChange: (e: { target: { value: string } }) => setText(e.target.value),
+        onBlur: commit,
+        onKeyDown: (e: { key: string }) => { if (e.key === "Enter") commit(); },
+      }),
+    );
+  }
+
   function ModalsSection() {
-    const [on, setOn] = useState<boolean>(store.getCollapse());
+    const [tools, setTools] = useState<ModalTools>(store.getModalTools());
+    const change = (patch: Partial<ModalTools>) => {
+      const next = { ...tools, ...patch, opacity: clampFade(patch.opacity ?? tools.opacity) };
+      setTools(next);
+      store.setModalTools(next);
+    };
     return h(
       "div",
       { className: "popup-section popup-stack" },
@@ -93,8 +131,14 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       h(
         FormField,
         { hint: "Dodaje w nagłówku przycisk zwijający okno do samego paska z tytułem w prawym górnym rogu okna głównego. Tło znika, więc widać zmiany w grze; przycisk rozwija okno z powrotem. Zamknięte okno otwiera się rozwinięte." },
-        h(Check, { label: "Przycisk zwijania okna", checked: on, onChange: (e: { target: { checked: boolean } }) => { setOn(e.target.checked); store.setCollapse(e.target.checked); } }),
+        h(Check, { label: "Przycisk zwijania okna", checked: tools.collapse, onChange: (e: { target: { checked: boolean } }) => change({ collapse: e.target.checked }) }),
       ),
+      h(
+        FormField,
+        { hint: "Dodaje w nagłówku przycisk, który robi okno przezroczystym (i usuwa przyciemnienie tła strony), żeby widzieć grę przez nie. Stan pamiętany jest osobno dla każdego okna." },
+        h(Check, { label: "Przycisk przezroczystości okna", checked: tools.fade, onChange: (e: { target: { checked: boolean } }) => change({ fade: e.target.checked }) }),
+      ),
+      h(PercentField, { value: tools.opacity, onCommit: (n: number) => change({ opacity: n }) }),
     );
   }
 
