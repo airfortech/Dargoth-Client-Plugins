@@ -1,6 +1,7 @@
 import type { PluginApi, PluginInfo } from "@arkadia/plugin-types";
 import { footerTextCss } from "./src/footerText";
 import { HEADER_CSS } from "./src/headerCss";
+import { ACTION_BUTTON_CSS } from "./src/actionButtonCss";
 import { SPLIT_PANE_CSS } from "./src/splitPaneCss";
 import { sanitize, type Settings } from "./src/settings";
 import { createSettingsContent } from "./src/settingsWindow";
@@ -11,7 +12,7 @@ import { WINDOW_MENU_CSS } from "./src/windowMenuCss";
 
 export const stableId = "forge-plus";
 
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 const STYLE_ID = "forge-plus-style";
 const VITALS_STYLE_ID = "forge-plus-vitals";
 const STORAGE_KEY = "ustawienia";
@@ -35,6 +36,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
       (s.fixNarrowHeaders ? HEADER_CSS : "") +
       (s.foldWindowButtons ? WINDOW_MENU_CSS : "") +
       (s.opaqueSplitPane ? SPLIT_PANE_CSS : "") +
+      (s.fixActionButtons ? ACTION_BUTTON_CSS : "") +
       (s.tuneChips
         ? footerTextCss({ labelSize: s.chipsLabelSize, valueSize: s.chipsValueSize, lineHeight: s.chipsLineHeight, rowGap: s.chipsRowGap })
         : "");

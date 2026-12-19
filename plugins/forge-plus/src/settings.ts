@@ -8,6 +8,7 @@ export interface Settings {
   fixNarrowHeaders: boolean;
   foldWindowButtons: boolean;
   opaqueSplitPane: boolean;
+  fixActionButtons: boolean;
   // Stan postaci
   compactVitals: boolean;
   vitalsPerRow: number;
@@ -29,6 +30,7 @@ export const DEFAULTS: Settings = {
   fixNarrowHeaders: true,
   foldWindowButtons: true,
   opaqueSplitPane: true,
+  fixActionButtons: true,
   compactVitals: true,
   vitalsPerRow: 0,
   vitalsClientOrder: true,
@@ -60,6 +62,7 @@ export const SCHEMA: Section[] = [
       { type: "toggle", key: "foldWindowButtons", label: "Zawijaj toolbar", hint: "Ustawienia, blokada, pin, osobne okno i zamknij chowają się pod jednym przyciskiem w nagłówku okna." },
       { type: "toggle", key: "fixNarrowHeaders", label: "Zawijaj nagłówki wąskich okien", hint: "Własne przyciski okna (np. Swoja, Drużyny) zawijają się pod tytuł zamiast wychodzić poza ramkę." },
       { type: "toggle", key: "opaqueSplitPane", label: "Napraw przezroczystość przewijanego tekstu", hint: "W oknach Walka, Czat i innych pobocznych panel najnowszych linii (pod linią separatora) zasłania przewijany tekst zamiast go przepuszczać." },
+      { type: "toggle", key: "fixActionButtons", label: "Napraw tekst przycisków akcji", hint: "Przyciski z akcentowym tłem (np. Dodaj, Zapisz, Przywróć w Bazie postaci) dostają czytelny, ciemny tekst zamiast niewidocznego." },
     ],
   },
   {
