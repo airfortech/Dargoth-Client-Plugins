@@ -1,8 +1,0 @@
-{
-  "name": "Kuźnia+",
-  "version": "0.2.1",
-  "author": "airfortech",
-  "description": "Poprawki motywu Kuźnia: nagłówki okien w wąskich oknach, przyciski okna pod ⋯.",
-  "entryPoint": "plugin.ts",
-  "folders": ["src"]
-}

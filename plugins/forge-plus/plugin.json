@@ -1,0 +1,8 @@
+{
+  "name": "Forge+",
+  "version": "0.5.0",
+  "author": "airfortech",
+  "description": "Poprawki motywu Kuźnia: nagłówki okien w wąskich oknach, przyciski okna pod ⋯, stan postaci w stopce jako zwarty tekst.",
+  "entryPoint": "plugin.ts",
+  "folders": ["src"]
+}
