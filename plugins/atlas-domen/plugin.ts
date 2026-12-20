@@ -1,0 +1,196 @@
+import type { PluginApi, PluginInfo, PersistentPopupHandle } from "@arkadia/plugin-types";
+import TRANSPORTS from "./src/data/transports.json";
+import { PLACES } from "./src/data/placesData";
+import { ISHTAR_IMAGE, STARY_IMAGE } from "./src/data/mapImages";
+import { ATLAS_CSS } from "./src/css";
+import { createAtlasView, type AtlasView } from "./src/view";
+import { sanitize, type Settings } from "./src/settings";
+import { createSettingsContent } from "./src/settingsWindow";
+import type { Transport } from "./src/connections";
+
+export const stableId = "atlas-domen";
+
+const VERSION = "0.4.0";
+const TITLE = "Atlas domen";
+const STYLE_ID = "atlas-domen-style";
+const KEY_SETTINGS = "ustawienia";
+/** Nazwa stanu, który podświetla przycisk Atlas obok linii komend, gdy okno jest otwarte. */
+const OPEN_STATE = "atlas-domen-open";
+/**
+ * Przyciski Atlas: obok linii komend (i jego kafelek w menu ⋯) oraz własne
+ * przyciski pluginu w stopce i w widżecie.
+ */
+const LAUNCHERS =
+  '[data-footer-button^="plugin:"][data-footer-button$=":atlas"], [data-footer-button-sheet^="plugin:"][data-footer-button-sheet$=":atlas"], .ad-launch';
+
+let view: AtlasView | undefined;
+/** Sprzątanie wszystkiego, co init dołożył (nasłuchy, timery, przyciski). */
+let cleanups: Array<() => void> = [];
+
+export async function init(api: PluginApi): Promise<PluginInfo> {
+  // Style trafiają do strony przez `document` (PluginApi nie ma wstrzykiwania stylów).
+  document.getElementById(STYLE_ID)?.remove();
+  const style = document.createElement("style");
+  style.id = STYLE_ID;
+  style.textContent = ATLAS_CSS;
+  document.head.appendChild(style);
+
+  let settings: Settings = sanitize(api.storage.global.get(KEY_SETTINGS, {}));
+
+  const getView = () =>
+    (view ??= createAtlasView({
+      places: PLACES,
+      transports: TRANSPORTS as Transport[],
+      images: { ishtar: ISHTAR_IMAGE, stary: STARY_IMAGE },
+      store: {
+        get: (key, fallback) => api.storage.global.get(key, fallback),
+        set: (key, value) => api.storage.global.set(key, value),
+      },
+      display: settings,
+    }));
+
+  const popup: PersistentPopupHandle = await api.ui.registerPersistentPopup({
+    id: "atlas",
+    title: TITLE,
+    createContent: () => getView().root,
+    initialWidth: "min(1300px, 94vw)",
+    initialHeight: "min(840px, 88vh)",
+  });
+
+  // ---------- przyciski Atlas ----------
+  // Własne przyciski (stopka, widżet) świecą przez aria-pressed, a przycisk
+  // obok linii komend przez stan klienta. Klient wstawia kopię elementu, więc
+  // przyciski szukamy po klasie, a kliknięcia łapiemy na `document`.
+  let shownOpen: boolean | undefined;
+  const syncButtons = (force = false) => {
+    const open = popup.isOpen;
+    if (open !== shownOpen || force) {
+      shownOpen = open;
+      api.ui.setFooterButtonState(OPEN_STATE, open);
+    }
+    // Klient może narysować przycisk od nowa, więc poprawiamy każdy, który odstaje.
+    for (const b of document.querySelectorAll(".ad-launch"))
+      if (b.getAttribute("aria-pressed") !== String(open)) b.setAttribute("aria-pressed", String(open));
+  };
+
+  // Nieprzypięte okno klient zamyka przy każdym wciśnięciu myszy poza nim,
+  // także na przycisku Atlas. Wtedy puszczenie przycisku widziało zamknięte
+  // okno i otwierało je znowu. Dlatego zapamiętujemy, czy okno było otwarte
+  // w chwili wciśnięcia przycisku, i od tego zależy przełączenie.
+  let openAtPress: boolean | undefined;
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  const onPointerDown = (e: PointerEvent) => {
+    clearTimeout(pressTimer);
+    const onButton = (e.target as Element | null)?.closest?.(LAUNCHERS);
+    openAtPress = onButton ? popup.isOpen : undefined;
+  };
+  // Gdy przycisk puszczono poza nim (bez kliknięcia), zapomnij wciśnięcie.
+  const onPointerUp = () => {
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => (openAtPress = undefined), 1000);
+  };
+  document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("pointerup", onPointerUp, true);
+  document.addEventListener("pointercancel", onPointerUp, true);
+  cleanups.push(() => {
+    clearTimeout(pressTimer);
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    document.removeEventListener("pointerup", onPointerUp, true);
+    document.removeEventListener("pointercancel", onPointerUp, true);
+  });
+
+  const openAtlas = () => {
+    if (popup.isOpen) return;
+    void popup.open().then(() => {
+      view?.root.focus();
+      syncButtons();
+    });
+  };
+  const toggle = () => {
+    const wasOpen = openAtPress ?? popup.isOpen;
+    openAtPress = undefined;
+    if (wasOpen) {
+      if (popup.isOpen) popup.close();
+      syncButtons();
+    } else openAtlas();
+  };
+
+  const BUTTON_HTML =
+    '<button type="button" class="ad-launch" title="Atlas domen: pokaż / ukryj" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7l2.2 5L12 17l-2.2-5z" fill="currentColor"/></svg><span>Atlas</span></button>';
+  const onClick = (e: MouseEvent) => {
+    if ((e.target as Element | null)?.closest?.(".ad-launch")) toggle();
+  };
+  document.addEventListener("click", onClick);
+  cleanups.push(() => document.removeEventListener("click", onClick));
+
+  let removeButton: (() => void) | undefined;
+  const placeButton = () => {
+    removeButton?.();
+    removeButton = undefined;
+    if (settings.button === "commandBar") {
+      const h = api.ui.registerFooterButton("atlas", { label: "Atlas", command: "/atlas", state: OPEN_STATE });
+      removeButton = () => h.remove();
+    } else if (settings.button === "footer") {
+      const h = api.ui.registerFooterComponent("atlas", BUTTON_HTML, "end");
+      removeButton = () => h.remove();
+    } else if (settings.button === "widget") {
+      const h = api.ui.registerWidget("atlas", BUTTON_HTML, { label: TITLE, corner: "tr" });
+      removeButton = () => h.remove();
+    }
+    // Element pojawia się po narysowaniu przez klienta.
+    setTimeout(() => syncButtons(true), 50);
+  };
+  placeButton();
+  cleanups.push(() => {
+    removeButton?.();
+    api.ui.setFooterButtonState(OPEN_STATE, false);
+  });
+
+  // Okno zamyka się też krzyżykiem i otwiera samo po przeładowaniu, a klient
+  // nie zgłasza otwarcia, więc stan sprawdzamy co pół sekundy.
+  popup.onClose(() => queueMicrotask(() => syncButtons()));
+  const stateTimer = setInterval(() => syncButtons(), 500);
+  cleanups.push(() => clearInterval(stateTimer));
+
+  // ---------- ustawienia ----------
+  const settingsPopup = await api.ui.registerPersistentPopup({
+    id: "ustawienia",
+    title: `${TITLE}: ustawienia`,
+    createContent: () =>
+      createSettingsContent(api, {
+        get: () => settings,
+        set: (next) => {
+          const placeChanged = next.button !== settings.button;
+          settings = sanitize(next);
+          api.storage.global.set(KEY_SETTINGS, settings);
+          view?.setDisplay(settings);
+          if (placeChanged) placeButton();
+        },
+        openAtlas,
+      }),
+    initialWidth: "min(460px, 94vw)",
+    initialHeight: "content",
+  });
+  // Menu → Wtyczki → Atlas domen otwiera ustawienia (atlas ma własny przycisk).
+  api.ui.addPopupMenuEntry(TITLE, () => void settingsPopup.open());
+
+  api.aliases.register(/^\/atlas$/i, () => {
+    toggle();
+    return true;
+  });
+  api.keys.register({ id: "atlas-domen.toggle", label: "Atlas domen: pokaż / ukryj", onPress: toggle });
+
+  return {
+    name: TITLE,
+    version: VERSION,
+    description: "Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów.",
+  };
+}
+
+export async function destroy(): Promise<void> {
+  for (const fn of cleanups) fn();
+  cleanups = [];
+  view?.dispose();
+  view = undefined;
+  document.getElementById(STYLE_ID)?.remove();
+}
