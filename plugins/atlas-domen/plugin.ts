@@ -6,11 +6,14 @@ import { ATLAS_CSS } from "./src/css";
 import { createAtlasView, type AtlasView } from "./src/view";
 import { sanitize, type Settings } from "./src/settings";
 import { createSettingsContent } from "./src/settingsWindow";
+import { createWindowPlacer, measure } from "./src/windowPlacer";
+import { createGpsTracker, type GpsTracker } from "./src/gpsTracker";
 import type { Transport } from "./src/connections";
+import { backupFileName, BACKUP_KEYS, makeBackup, type Backup } from "./src/backup";
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.5.2";
+const VERSION = "0.10.0";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";
@@ -24,6 +27,7 @@ const LAUNCHERS =
   '[data-footer-button^="plugin:"][data-footer-button$=":atlas"], [data-footer-button-sheet^="plugin:"][data-footer-button-sheet$=":atlas"], .ad-launch';
 
 let view: AtlasView | undefined;
+let gps: GpsTracker | undefined;
 /** Sprzątanie wszystkiego, co init dołożył (nasłuchy, timery, przyciski). */
 let cleanups: Array<() => void> = [];
 
@@ -36,6 +40,17 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   document.head.appendChild(style);
 
   let settings: Settings = sanitize(api.storage.global.get(KEY_SETTINGS, {}));
+  /** Czy okno atlasu jest otwarte (ustawiane po rejestracji okna). */
+  let atlasOpen = () => false;
+
+  gps = createGpsTracker(api, {
+    transports: TRANSPORTS as Transport[],
+    enabled: () => settings.gps,
+    // Kropkę rysujemy tylko przy otwartym oknie; po otwarciu i tak liczy się od nowa.
+    onChange: () => {
+      if (view && atlasOpen()) view.updateGps();
+    },
+  });
 
   const getView = () =>
     (view ??= createAtlasView({
@@ -47,6 +62,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
         set: (key, value) => api.storage.global.set(key, value),
       },
       display: settings,
+      gps,
     }));
 
   const popup: PersistentPopupHandle = await api.ui.registerPersistentPopup({
@@ -56,6 +72,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     initialWidth: "min(1300px, 94vw)",
     initialHeight: "min(840px, 88vh)",
   });
+
+  atlasOpen = () => popup.isOpen;
+
+  // Położenie okna atlasu z ustawień (w trybie swobodnym nic nie robi).
+  const placer = createWindowPlacer(document, () => settings.window);
+  cleanups.push(() => placer.dispose());
 
   // ---------- przyciski Atlas ----------
   // Własne przyciski (stopka, widżet) świecą przez aria-pressed, a przycisk
@@ -103,6 +125,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     if (popup.isOpen) return;
     void popup.open().then(() => {
       view?.root.focus();
+      view?.updateGps();
       syncButtons();
     });
   };
@@ -148,7 +171,10 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
 
   // Okno zamyka się też krzyżykiem i otwiera samo po przeładowaniu, a klient
   // nie zgłasza otwarcia, więc stan sprawdzamy co pół sekundy.
-  popup.onClose(() => queueMicrotask(() => syncButtons()));
+  popup.onClose(() => {
+    view?.hidden();
+    queueMicrotask(() => syncButtons());
+  });
   const stateTimer = setInterval(() => syncButtons(), 500);
   cleanups.push(() => clearInterval(stateTimer));
 
@@ -161,10 +187,32 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
         get: () => settings,
         set: (next) => {
           const placeChanged = next.button !== settings.button;
+          const gpsChanged = next.gps !== settings.gps;
           settings = sanitize(next);
           api.storage.global.set(KEY_SETTINGS, settings);
           view?.setDisplay(settings);
           if (placeChanged) placeButton();
+          if (gpsChanged) view?.updateGps();
+          placer.update();
+        },
+        measure: () => measure(document),
+        backup: () => {
+          const now = new Date();
+          const b = makeBackup((k) => api.storage.global.get<unknown>(k, undefined), VERSION, now);
+          return { name: backupFileName(now), text: JSON.stringify(b, null, 1) };
+        },
+        restore: (b: Backup) => {
+          for (const k of BACKUP_KEYS) if (b.data[k] !== undefined) api.storage.global.set(k, b.data[k]);
+          // Ustawienia od razu, potem kalibracje i atlas zbudowany od nowa z pamięci.
+          settings = sanitize(api.storage.global.get(KEY_SETTINGS, {}));
+          api.storage.global.set(KEY_SETTINGS, settings);
+          placeButton();
+          placer.update();
+          view?.setDisplay(settings);
+          // Najpierw miejsca (z nich liczą się kotwice przystanków), potem kalibracje.
+          view?.reload();
+          gps?.reload();
+          return settings;
         },
         openAtlas,
       }),
@@ -173,6 +221,27 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   });
   // Menu → Wtyczki → Atlas domen otwiera ustawienia (atlas ma własny przycisk).
   api.ui.addPopupMenuEntry(TITLE, () => void settingsPopup.open());
+
+  // Prawy przycisk na lokacji mapy klienta (sekcja Pluginy).
+  const openThen = (fn: () => void) => {
+    if (popup.isOpen) fn();
+    else
+      void popup.open().then(() => {
+        view?.root.focus();
+        syncButtons();
+        fn();
+      });
+  };
+  api.map.addRoomMenuEntry("Atlas: pokaż na atlasie", (roomId) => {
+    if (!settings.gps) return;
+    openThen(() => view?.showRoom(roomId));
+  });
+  api.map.addRoomMenuEntry("Atlas: kalibruj tę lokację", (roomId) => {
+    if (!settings.gps) return;
+    // Mapa klienta staje w tej lokacji (lokalnie, nic nie idzie do gry).
+    if (!gps?.visit(roomId)) return;
+    openThen(() => view?.calibrate());
+  });
 
   api.aliases.register(/^\/atlas$/i, () => {
     toggle();
@@ -190,6 +259,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
 export async function destroy(): Promise<void> {
   for (const fn of cleanups) fn();
   cleanups = [];
+  gps?.dispose();
+  gps = undefined;
   view?.dispose();
   view = undefined;
   document.getElementById(STYLE_ID)?.remove();

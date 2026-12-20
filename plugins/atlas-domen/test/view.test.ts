@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import TRANSPORTS from "../src/data/transports.json";
 import { PLACES } from "../src/data/placesData";
-import { createAtlasView, type AtlasView, type Store } from "../src/view";
+import { createAtlasView, type AnchorInfo, type AtlasView, type Store } from "../src/view";
 import type { Transport } from "../src/connections";
 
 function memoryStore(init: Record<string, unknown> = {}): Store & { data: Record<string, unknown> } {
@@ -25,6 +25,7 @@ const make = (init?: Record<string, unknown>) => {
   return view.root;
 };
 const q = (s: string) => view.root.querySelector(s) as HTMLElement;
+const root = () => view.root;
 const qa = (s: string) => [...view.root.querySelectorAll<HTMLElement>(s)];
 const search = (text: string) => {
   const input = q(".ad-search") as HTMLInputElement;
@@ -41,6 +42,136 @@ afterEach(() => {
 });
 
 describe("okno atlasu", () => {
+  it("kolejność połączeń: wybór zmienia listę i zapisuje się", () => {
+    make({ mapa: "stary" });
+    search("nuln");
+    qa(".ad-item[data-go]").find((n) => n.dataset.go === "nuln")!.click();
+    const ships = () => qa(".ad-sec.ship .ad-item").map((n) => n.dataset.go);
+    expect(ships()[0]).toBe("kraina-zgromadzenia");
+    (q('[data-sort="name"]') as HTMLButtonElement).click();
+    expect(ships()).toEqual(["blekitna-wstega", "bogenhafen", "kraina-zgromadzenia", "kreutzhofen"]);
+    expect(store.data.sortowanie).toBe("name");
+    expect(q('[data-sort="name"]').getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("GPS: kropka na mapie, „Pokaż”, „Jestem tutaj” zapisuje punkt kliknięcia", () => {
+    let fix: { map: "ishtar" | "stary"; x: number; y: number; quality: "near"; hops: number; area: string; room: number } | null = {
+      map: "ishtar",
+      x: 700,
+      y: 690,
+      quality: "near",
+      hops: 1,
+      area: "Wyzima",
+      room: 5,
+    };
+    const calls: unknown[] = [];
+    let anchors: AnchorInfo[] = [];
+    store = memoryStore({ mapa: "ishtar" });
+    view = createAtlasView({
+      places: PLACES,
+      transports: TRANSPORTS as Transport[],
+      images: { ishtar: "a.webp", stary: "b.webp" },
+      store,
+      gps: {
+        state: () => ({ fix, area: "Wyzima" }),
+        here: (...a) => {
+          calls.push(a);
+          const [map, x, y] = a;
+          anchors = [...anchors, { area: "Wyzima", iid: "i5", room: 5, roomId: 5, gx: 0, gy: 0, map, x, y, index: anchors.length, found: true, name: "", steps: 0 }];
+          return true;
+        },
+        nudge: (...a) => (calls.push(["nudge", ...a]), true),
+        moveAnchor: (...a) => {
+          calls.push(["move", ...a]);
+          anchors = anchors.map((o) => (o.index === a[0] ? { ...o, map: a[1], x: a[2], y: a[3] } : o));
+        },
+        goTo: (i) => (calls.push(["goTo", i]), true),
+        lead: () => {},
+        canGoHome: () => false,
+        goHome: () => {},
+        highlight: () => {},
+        locateRoom: () => null,
+        anchors: () => anchors,
+        removeAnchor: (i) => {
+          calls.push(["del", i]);
+          anchors = anchors.filter((o) => o.index !== i).map((o, k) => ({ ...o, index: k }));
+        },
+        recalc: () => {},
+        lost: () => ({ user: 0, stops: 0 }),
+        setPlaces: () => {},
+      },
+    });
+    document.body.appendChild(view.root);
+    const me = q(".ad-me");
+    expect(me.hasAttribute("hidden")).toBe(false);
+    expect(me.getAttribute("transform")).toBe("translate(700,690)");
+    expect(me.getAttribute("class")).toContain("q-near");
+    expect(q(".ad-gps-txt").textContent).toBe("Jesteś: obszar Wyzima · położenie zgrubne");
+    expect(q(".ad-gps-txt").getAttribute("title")).toContain("sąsiedniego obszaru");
+    expect((q(".ad-locate") as HTMLButtonElement).disabled).toBe(false);
+    // „Pokaż” przełącza mapę razem z zakładką.
+    fix = { ...fix!, map: "stary" };
+    view.updateGps();
+    q('[data-act="show-me"]').click();
+    expect(q(".ad-tab[aria-selected=true]").dataset.map).toBe("stary");
+    expect(q(".ad-me").hasAttribute("hidden")).toBe(false);
+    fix = { ...fix, map: "ishtar" };
+    q(".ad-tab[data-map=ishtar]").click();
+    // Jestem tutaj: tryb edycji, zakładka GPS, przycisk, kliknięcie mapy.
+    q(".ad-edit").click();
+    expect(root().querySelector('[data-act="calib"]')).toBeNull(); // zakładka Miejsca
+    q('[data-etab="gps"]').click();
+    q('[data-act="calib"]').click();
+    const stage = q(".ad-stage");
+    const ev = (type: string) => new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", button: 0, clientX: 0, clientY: 0 });
+    stage.dispatchEvent(ev("pointerdown"));
+    stage.dispatchEvent(ev("pointerup"));
+    expect(calls).toHaveLength(1);
+    expect((calls[0] as unknown[])[0]).toBe("ishtar");
+    // Nowa kalibracja jest zaznaczona: romb na mapie i na liście.
+    expect(q(".ad-anchor.is-sel")).not.toBeNull();
+    expect(q('[data-anchor="0"]').className).toContain("is-sel");
+    const { x: ax, y: ay } = anchors[0];
+    // Strzałki przesuwają zaznaczoną kalibrację: zwykły klik o 2 px, z Shiftem o 10 px.
+    q('[data-nudge="8"]').click();
+    q('[data-nudge="6"]').dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    expect(calls.slice(1)).toEqual([
+      ["move", 0, "ishtar", ax, ay - 2],
+      ["move", 0, "ishtar", ax + 10, ay - 2],
+    ]);
+    // Gotowe, potem klik na liście: zaznacza i przenosi mapę klienta.
+    q('[data-act="a-done"]').click();
+    expect(root().querySelector(".ad-anchor.is-sel")).toBeNull();
+    q('[data-anchor="0"]').click();
+    expect(calls.at(-1)).toEqual(["goTo", 0]);
+    // Usuwanie z potwierdzeniem.
+    q('[data-act="a-del"]').click();
+    expect(anchors).toHaveLength(1);
+    q('[data-act="a-del"]').click();
+    expect(anchors).toHaveLength(0);
+    expect(root().querySelector(".ad-anchor")).toBeNull();
+    // Zakładka Miejsca: bez rombów.
+    q('[data-etab="places"]').click();
+    expect(root().classList.contains("is-gps")).toBe(false);
+    // Brak pozycji: kropka znika.
+    fix = null;
+    view.updateGps();
+    expect(q(".ad-me").hasAttribute("hidden")).toBe(true);
+  });
+
+  it("reload (po wczytaniu kopii) czyta punkty, własne miejsca i mapę z pamięci od nowa", () => {
+    make({ mapa: "ishtar" });
+    store.set("polozenia", { wyzima: { map: "ishtar", x: 10, y: 20 } });
+    store.set("wlasne", [{ id: "w-przelecz", name: "Przełęcz", map: "ishtar", note: "" }]);
+    view.reload();
+    expect(q('.ad-city[data-id="wyzima"]').getAttribute("transform")).toBe("translate(10,20)");
+    q(".ad-edit").click();
+    expect(view.root.textContent).toContain("Przełęcz");
+    store.set("mapa", "stary");
+    view.reload();
+    expect(q(".ad-tab[aria-selected=true]").dataset.map).toBe("stary");
+  });
+
   it("rysuje miasta Ishtar z punktem, bez miejsc bez położenia", () => {
     make();
     const ids = qa(".ad-city").map((n) => n.dataset.id);

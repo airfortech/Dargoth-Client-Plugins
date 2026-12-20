@@ -1,6 +1,6 @@
 {
   "name": "atlas-domen",
-  "version": "0.5.2",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "types": "arkadia-plugin types",
     "test": "vitest run",
     "data": "node scripts/generate-transports.mjs",
-    "images": "python3 -I scripts/generate-images.py"
+    "images": "python3 -I scripts/generate-images.py",
+    "stop-rooms": "node scripts/generate-stop-rooms.mjs"
   },
   "devDependencies": {
     "@arkadia/plugin-types": "npm:@dargoth-client/plugin-types",

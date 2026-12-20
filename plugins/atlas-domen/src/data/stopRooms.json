@@ -1,0 +1,490 @@
+{
+ "180": {
+  "iid": "ica8da86c3",
+  "area": "Poludniowa Temeria"
+ },
+ "266": {
+  "iid": "i8614535d2",
+  "area": "Poludniowa Temeria"
+ },
+ "536": {
+  "iid": "ib509ab579",
+  "area": "Brugge"
+ },
+ "680": {
+  "iid": "i5b1450350",
+  "area": "Lyria i Rivia"
+ },
+ "729": {
+  "iid": "ifcfa61bf2",
+  "area": "Wyzima"
+ },
+ "746": {
+  "iid": "i32a155b43",
+  "area": "Poludniowa Redania"
+ },
+ "764": {
+  "iid": "i8f40ed4ec",
+  "area": "Poludniowa Redania"
+ },
+ "790": {
+  "iid": "i79cb13b03",
+  "area": "Oxenfurt"
+ },
+ "804": {
+  "iid": "ifc519bc9c",
+  "area": "Okolice Novigradu"
+ },
+ "829": {
+  "iid": "i47281614d",
+  "area": "Okolice Novigradu"
+ },
+ "860": {
+  "iid": "i80ed5847a",
+  "area": "Lyria i Rivia"
+ },
+ "927": {
+  "iid": "i46249c5bb",
+  "area": "Lyria i Rivia"
+ },
+ "994": {
+  "iid": "i45cdd54b7",
+  "area": "Lyria i Rivia"
+ },
+ "1896": {
+  "iid": "i1735fb3f5",
+  "area": "Wschodnia Redania"
+ },
+ "1998": {
+  "iid": "ib77f643e5",
+  "area": "Wschodnia Redania"
+ },
+ "2188": {
+  "iid": "i595fa1ace",
+  "area": "Poludniowa Redania"
+ },
+ "2212": {
+  "iid": "i0c0b32768",
+  "area": "Poludniowa Redania"
+ },
+ "2223": {
+  "iid": "i822033bbc",
+  "area": "Novigrad"
+ },
+ "2464": {
+  "iid": "ie187cd16f",
+  "area": "Oxenfurt"
+ },
+ "2467": {
+  "iid": "ib3f153610",
+  "area": "Oxenfurt"
+ },
+ "2574": {
+  "iid": "i8c5364c23",
+  "area": "Oxenfurt"
+ },
+ "2616": {
+  "iid": "i1e9736310",
+  "area": "Poludniowa Redania"
+ },
+ "2624": {
+  "iid": "i4149fc676",
+  "area": "Poludniowa Redania"
+ },
+ "3043": {
+  "iid": "i5b00d954c",
+  "area": "Brugge"
+ },
+ "3221": {
+  "iid": "i0b52efdb5",
+  "area": "Verden"
+ },
+ "3247": {
+  "iid": "icf4d70d82",
+  "area": "Verden"
+ },
+ "3248": {
+  "iid": "i67b113736",
+  "area": "Verden"
+ },
+ "3251": {
+  "iid": "i8821fce64",
+  "area": "Verden"
+ },
+ "3273": {
+  "iid": "i2f6d0f9b0",
+  "area": "Verden"
+ },
+ "3280": {
+  "iid": "i30c51084b",
+  "area": "Verden"
+ },
+ "3281": {
+  "iid": "i7a7921a65",
+  "area": "Verden"
+ },
+ "3343": {
+  "iid": "i8e5018236",
+  "area": "Poludniowa Temeria"
+ },
+ "3442": {
+  "iid": "ib7f18baac",
+  "area": "Zachodnia Temeria"
+ },
+ "3457": {
+  "iid": "i3cd2ffbe4",
+  "area": "Zachodnia Temeria"
+ },
+ "3525": {
+  "iid": "i271aba917",
+  "area": "Zachodnia Temeria"
+ },
+ "3542": {
+  "iid": "i1557ce45a",
+  "area": "Zachodnia Temeria"
+ },
+ "3583": {
+  "iid": "i6723e53df",
+  "area": "Zachodnia Temeria"
+ },
+ "3760": {
+  "iid": "id92b87163",
+  "area": "Wyzima"
+ },
+ "3926": {
+  "iid": "i013174fb9",
+  "area": "Tretogor"
+ },
+ "4058": {
+  "iid": "i5be3fc24b",
+  "area": "Polnocna Redania"
+ },
+ "4059": {
+  "iid": "i3e98fb092",
+  "area": "Polnocna Redania"
+ },
+ "4060": {
+  "iid": "i31e148861",
+  "area": "Polnocna Redania"
+ },
+ "4061": {
+  "iid": "ib0c2be4e7",
+  "area": "Polnocna Redania"
+ },
+ "4092": {
+  "iid": "i633f4358f",
+  "area": "Polnocna Redania"
+ },
+ "4163": {
+  "iid": "i987d77dc1",
+  "area": "Polnocna Redania"
+ },
+ "4651": {
+  "iid": "ibe5dcd260",
+  "area": "Quenelles"
+ },
+ "4653": {
+  "iid": "ibd5e36cf3",
+  "area": "Quenelles"
+ },
+ "4659": {
+  "iid": "iffdf0c809",
+  "area": "Quenelles"
+ },
+ "4824": {
+  "iid": "ibeb6a42c0",
+  "area": "Quenelles"
+ },
+ "4841": {
+  "iid": "id0a4bc2e6",
+  "area": "Quenelles"
+ },
+ "4890": {
+  "iid": "ia00ff6d7a",
+  "area": "Salignac"
+ },
+ "4922": {
+  "iid": "i02444ade6",
+  "area": "Salignac"
+ },
+ "4985": {
+  "iid": "icaa64db74",
+  "area": "Salignac"
+ },
+ "5200": {
+  "iid": "ib2f696c18",
+  "area": "Wissenland"
+ },
+ "5206": {
+  "iid": "i98adfa271",
+  "area": "Wissenland"
+ },
+ "5207": {
+  "iid": "iebea5359b",
+  "area": "Wissenland"
+ },
+ "5308": {
+  "iid": "ic3c38b7ca",
+  "area": "Polnocna Tilea"
+ },
+ "5324": {
+  "iid": "i8ecdf8b96",
+  "area": "Polnocna Tilea"
+ },
+ "5343": {
+  "iid": "i637e79cfd",
+  "area": "Polnocna Tilea"
+ },
+ "5373": {
+  "iid": "ic996e6ca6",
+  "area": "Ebino"
+ },
+ "5439": {
+  "iid": "i7dedd6688",
+  "area": "Polnocna Tilea"
+ },
+ "5468": {
+  "iid": "iebf4851ab",
+  "area": "Campogrotta"
+ },
+ "5601": {
+  "iid": "i720904a18",
+  "area": "Campogrotta"
+ },
+ "5625": {
+  "iid": "i5c09d6daf",
+  "area": "Polnocna Tilea"
+ },
+ "5842": {
+  "iid": "ie000499b8",
+  "area": "Polnocna Tilea"
+ },
+ "5887": {
+  "iid": "id3acb2966",
+  "area": "Urbimo"
+ },
+ "5946": {
+  "iid": "ie27a33b3d",
+  "area": "Urbimo"
+ },
+ "5947": {
+  "iid": "i58c33366a",
+  "area": "Urbimo"
+ },
+ "5985": {
+  "iid": "i8a7f1138f",
+  "area": "Polnocna Tilea"
+ },
+ "6427": {
+  "iid": "i74efd93eb",
+  "area": "Averland"
+ },
+ "6428": {
+  "iid": "i01f9bbc87",
+  "area": "Averland"
+ },
+ "6429": {
+  "iid": "ibce301260",
+  "area": "Averland"
+ },
+ "6430": {
+  "iid": "i8d5768c50",
+  "area": "Averland"
+ },
+ "6448": {
+  "iid": "idede0f38c",
+  "area": "Averland"
+ },
+ "6520": {
+  "iid": "ieb69878b3",
+  "area": "Averland"
+ },
+ "6571": {
+  "iid": "ifcbe87273",
+  "area": "Stirland"
+ },
+ "6621": {
+  "iid": "ic0ca9688d",
+  "area": "Kraina Zgromadzenia"
+ },
+ "6727": {
+  "iid": "ic88b9c087",
+  "area": "Kraina Zgromadzenia"
+ },
+ "6779": {
+  "iid": "i97ee3caf0",
+  "area": "Stirland"
+ },
+ "6879": {
+  "iid": "i3b6f1a259",
+  "area": "Nuln"
+ },
+ "6891": {
+  "iid": "ie641dc771",
+  "area": "Nuln"
+ },
+ "6903": {
+  "iid": "i50820432c",
+  "area": "Nuln"
+ },
+ "7086": {
+  "iid": "ia23b65da7",
+  "area": "Averland"
+ },
+ "7131": {
+  "iid": "ic1d627897",
+  "area": "Averland"
+ },
+ "7233": {
+  "iid": "ic80f0430f",
+  "area": "Nuln"
+ },
+ "7256": {
+  "iid": "i5e67111b9",
+  "area": "Nuln"
+ },
+ "7332": {
+  "iid": "i1eb630763",
+  "area": "Nuln"
+ },
+ "7458": {
+  "iid": "i97e215eb5",
+  "area": "Reikland"
+ },
+ "7550": {
+  "iid": "i81f4bd478",
+  "area": "Reikland"
+ },
+ "7568": {
+  "iid": "ic13260205",
+  "area": "Reikland"
+ },
+ "7640": {
+  "iid": "i1052a88ea",
+  "area": "Parravon"
+ },
+ "7732": {
+  "iid": "i4bdff6c1b",
+  "area": "Parravon"
+ },
+ "7733": {
+  "iid": "i2c5c3e3d9",
+  "area": "Masyw Orcal"
+ },
+ "7744": {
+  "iid": "i0852accbb",
+  "area": "Masyw Orcal"
+ },
+ "7786": {
+  "iid": "ifefe72b52",
+  "area": "Masyw Orcal"
+ },
+ "7903": {
+  "iid": "ib1e0ce331",
+  "area": "Novigrad"
+ },
+ "7907": {
+  "iid": "i5c69e5ee3",
+  "area": "Novigrad"
+ },
+ "7908": {
+  "iid": "i8b505a304",
+  "area": "Novigrad"
+ },
+ "7909": {
+  "iid": "i78352c7f4",
+  "area": "Novigrad"
+ },
+ "7910": {
+  "iid": "i3ebd54bc2",
+  "area": "Novigrad"
+ },
+ "7911": {
+  "iid": "i621bbff16",
+  "area": "Novigrad"
+ },
+ "7912": {
+  "iid": "i6d8c1953b",
+  "area": "Novigrad"
+ },
+ "8087": {
+  "iid": "i9c3b91ed3",
+  "area": "Aedirn"
+ },
+ "9705": {
+  "iid": "i3ead50e07",
+  "area": "Baccala"
+ },
+ "9707": {
+  "iid": "i90de9025a",
+  "area": "Baccala"
+ },
+ "9990": {
+  "iid": "ie0a1a792c",
+  "area": "Hagge"
+ },
+ "10018": {
+  "iid": "i6ce29f230",
+  "area": "Hagge"
+ },
+ "10311": {
+  "iid": "i766bde430",
+  "area": "Ard Skellig"
+ },
+ "10313": {
+  "iid": "i44452d483",
+  "area": "Ard Skellig"
+ },
+ "10314": {
+  "iid": "i73971904b",
+  "area": "Ard Skellig"
+ },
+ "10369": {
+  "iid": "i78e7c4800",
+  "area": "Ard Skellig"
+ },
+ "10486": {
+  "iid": "i5794688c1",
+  "area": "Novigrad"
+ },
+ "11153": {
+  "iid": "i3e97e551b",
+  "area": "Wyspa Slubow"
+ },
+ "11154": {
+  "iid": "i5cd3d2277",
+  "area": "Wyspa Slubow"
+ },
+ "11690": {
+  "iid": "iba4d8475d",
+  "area": "Daevon"
+ },
+ "15409": {
+  "iid": "i73475f47e",
+  "area": "Karak Varn"
+ },
+ "23669": {
+  "iid": "i155a84149",
+  "area": "Pozostale wyspy Skellige"
+ },
+ "23678": {
+  "iid": "if481ab43a",
+  "area": "Pozostale wyspy Skellige"
+ },
+ "23685": {
+  "iid": "ic468cf7f2",
+  "area": "Pozostale wyspy Skellige"
+ },
+ "23708": {
+  "iid": "ib6ad7cad3",
+  "area": "Baccala"
+ },
+ "23792": {
+  "iid": "i67ed2e4f1",
+  "area": "Baccala"
+ },
+ "26659": {
+  "iid": "i573485024",
+  "area": "Parravon"
+ }
+}

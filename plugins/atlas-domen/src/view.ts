@@ -1,5 +1,17 @@
-import { connectionsFrom, edgeKey, formatTime, routeEdges, type Destination, type Transport, type TransportKind } from "./connections";
+import {
+  connectionsFrom,
+  edgeKey,
+  formatTime,
+  routeEdges,
+  sortDestinations,
+  SORT_MODES,
+  type Destination,
+  type SortMode,
+  type Transport,
+  type TransportKind,
+} from "./connections";
 import { arcPath, centerOn, clampView, fitScale, toMap, zoomAt, type Box, type View } from "./geometry";
+import type { AnchorPlace, Fix, FixQuality, UserAnchor } from "./gps";
 import { customToDef, isCustomId, MAX_NAME, MAX_NOTE, newCustomId, sanitizeCustom, type CustomPlace } from "./custom";
 import { DEFAULTS as DEFAULT_SETTINGS, pinScale, type Settings } from "./settings";
 import { autoPlace, isLabelPos, labelGeom, sanitizeLabels, type LabelOverrides, type LabelPos } from "./labels";
@@ -33,6 +45,58 @@ export interface AtlasOptions {
   store: Store;
   /** Wielkość kropek i napisów oraz ich powiększanie przy przybliżaniu. */
   display?: Display;
+  /** GPS: pozycja postaci i kalibracja (bez tego atlas działa bez kropki „tu jesteś”). */
+  gps?: GpsHooks;
+}
+
+/** Co atlas wie o pozycji postaci. */
+export interface GpsState {
+  /** Punkt na atlasie albo null (obszar bez przeliczenia). */
+  fix: Fix | null;
+  /** Nazwa obszaru z mapy klienta, gdy lokacja jest znana. */
+  area: string | null;
+}
+
+export interface GpsHooks {
+  state(): GpsState;
+  /** „Jestem tutaj”: obecna lokacja postaci leży w punkcie atlasu. */
+  here(map: MapId, x: number, y: number): boolean;
+  /** Przesuwa kropkę o (dx, dy) pikseli mapy, zapisując kalibrację w lokacji postaci. */
+  nudge(dx: number, dy: number): boolean;
+  /** Kalibracje gracza z miejscem na liście (index), lokacją i liczbą kroków od postaci. */
+  anchors(): AnchorInfo[];
+  removeAnchor(index: number): void;
+  /** Nowy punkt atlasu dla kalibracji. */
+  moveAnchor(index: number, map: MapId, x: number, y: number): void;
+  /** Ustawia mapę klienta w lokacji kalibracji (lokalnie, jak /ustaw); false, gdy jej nie ma. */
+  goTo(index: number): boolean;
+  /** Prowadzenie mapy klienta do lokacji kalibracji. */
+  lead(index: number): void;
+  /** Czy mapa klienta stoi w lokacji pokazanej z atlasu (i jest dokąd wrócić). */
+  canGoHome(): boolean;
+  /** Mapa klienta wraca do lokacji sprzed pokazywania kalibracji. */
+  goHome(): void;
+  /** Podświetla lokacje kalibracji na mapie klienta. */
+  highlight(on: boolean): void;
+  /** Punkt atlasu dla dowolnej lokacji mapy klienta. */
+  locateRoom(roomId: number): Fix | null;
+  /** Liczy przeliczenia od nowa z aktualnej mapy klienta. */
+  recalc(): void;
+  /** Ile kotwic gracza i przystanków nie znalazło się na mapie klienta. */
+  lost(): { user: number; stops: number };
+  /** Miejsca z punktem (kotwice przystanków i obszarów); po każdej zmianie położeń. */
+  setPlaces(places: AnchorPlace[]): void;
+}
+
+export interface AnchorInfo extends UserAnchor {
+  index: number;
+  /** Numer lokacji teraz (mógł się zmienić po edycji mapy). */
+  roomId: number;
+  /** Czy lokacja jest na mapie klienta. */
+  found: boolean;
+  /** Nazwa lokacji z mapy klienta (często pusta). */
+  name: string;
+  steps: number | null;
 }
 
 export type Display = Pick<Settings, "size" | "growth">;
@@ -41,6 +105,16 @@ export interface AtlasView {
   root: HTMLElement;
   /** Zmienia wielkość kropek i napisów od razu. */
   setDisplay(display: Display): void;
+  /** Pozycja postaci się zmieniła (ruch, przeliczenie, włączenie GPS). */
+  updateGps(): void;
+  /** Pokazuje na atlasie lokację z mapy klienta (krótko zaznaczoną); false, gdy nie da się jej umieścić. */
+  showRoom(roomId: number): boolean;
+  /** Edycja → GPS → „Jestem tutaj” (następne kliknięcie atlasu zapisuje kalibrację). */
+  calibrate(): void;
+  /** Okno atlasu zamknięte: wyłącza podświetlenie na mapie klienta. */
+  hidden(): void;
+  /** Czyta wszystkie dane z pamięci od nowa (po wczytaniu kopii). */
+  reload(): void;
   dispose(): void;
 }
 
@@ -55,6 +129,7 @@ const KEY_FILTERS = "filtry";
 const KEY_POSITIONS = "polozenia";
 const KEY_LABELS = "napisy";
 const KEY_CUSTOM = "wlasne";
+const KEY_SORT = "sortowanie";
 const MAP_BOX: Box = { w: MAP_W, h: MAP_H };
 const SVG = "http://www.w3.org/2000/svg";
 const DRAG_PX = 4;
@@ -109,6 +184,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   const rebuildPlaces = () => {
     places = applyOverrides(defs, overrides);
     byId = new Map(places.map((p) => [p.id, p]));
+    opts.gps?.setPlaces(places.filter(isPlaced).map(({ id, name, map, x, y }) => ({ id, name, map, x, y })));
   };
   rebuildPlaces();
 
@@ -123,6 +199,13 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     exportOpen: false,
     /** Formularz nowego miejsca w trybie edycji. */
     adding: false,
+    /** „Jestem tutaj”: następne kliknięcie mapy zapisuje kotwicę GPS. */
+    calibrating: false,
+    /** Zakładka trybu edycji: miejsca albo kalibracje GPS. */
+    tab: "places" as "places" | "gps",
+    /** Zaznaczona kalibracja GPS (indeks z gps.anchors()). */
+    anchorSel: null as number | null,
+    sort: (SORT_MODES.some((m) => m.value === store.get<unknown>(KEY_SORT, "time")) ? store.get<SortMode>(KEY_SORT, "time") : "time") as SortMode,
     filters: {
       ship: storedFilters.ship !== false,
       carriage: storedFilters.carriage !== false,
@@ -158,6 +241,9 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
             <rect class="ad-dim" x="0" y="0" width="${MAP_W}" height="${MAP_H}"/>
             <g class="ad-routes"></g>
             <g class="ad-cities"></g>
+            <g class="ad-anchors"></g>
+            <g class="ad-probe" hidden><g class="ad-probe-pin"><circle class="pulse" r="14"/><circle class="ring" r="12"/></g></g>
+            <g class="ad-me" hidden><g class="ad-me-pin"><circle class="pulse" r="11"/><circle class="ring" r="10"/><circle class="dot" r="5.5"/></g></g>
           </svg>
         </div>
         <div class="ad-shade"></div>
@@ -165,6 +251,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
           <button type="button" data-zoom="in" title="Przybliż (+)">+</button>
           <button type="button" data-zoom="out" title="Oddal (−)">−</button>
           <button type="button" data-zoom="fit" title="Cała mapa">⤢</button>
+          ${opts.gps ? '<button type="button" data-zoom="me" class="ad-locate" title="Pokaż, gdzie jestem" disabled>◎</button>' : ""}
         </div>
       </div>
       <aside class="ad-panel"></aside>
@@ -176,6 +263,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   const img = $<HTMLImageElement>(".ad-world img");
   const gRoutes = $<SVGGElement>(".ad-routes");
   const gCities = $<SVGGElement>(".ad-cities");
+  const gMe = $<SVGGElement>(".ad-me");
+  const gAnchors = $<SVGGElement>(".ad-anchors");
+  const gProbe = $<SVGGElement>(".ad-probe");
+  const probePin = $<SVGGElement>(".ad-probe-pin");
+  const mePin = $<SVGGElement>(".ad-me-pin");
   const panel = $<HTMLElement>(".ad-panel");
   const search = $<HTMLInputElement>(".ad-search");
 
@@ -195,6 +287,9 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const k = pinK();
     root.style.setProperty("--ad-k", String(k));
     for (const pin of gCities.querySelectorAll<SVGGElement>(".ad-pin")) pin.setAttribute("transform", `scale(${k})`);
+    mePin.setAttribute("transform", `scale(${k})`);
+    probePin.setAttribute("transform", `scale(${k})`);
+    for (const pin of gAnchors.querySelectorAll<SVGGElement>(".ad-apin")) pin.setAttribute("transform", `scale(${k})`);
     scheduleLayout();
   };
   const fit = () => {
@@ -377,8 +472,9 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   const section = (kind: TransportKind, list: Destination[]) => {
     const title = kind === "ship" ? "Statki" : "Dyliżanse";
     const icon = kind === "ship" ? ICON_SHIP : ICON_WHEEL;
+    const sorted = sortDestinations(list, state.sort, (d) => (d.placeId ? byId.get(d.placeId)?.name : undefined) ?? d.label);
     const body = list.length
-      ? `<ul class="ad-list">${list.map((d) => destItem(d, kind)).join("")}</ul>`
+      ? `<ul class="ad-list">${sorted.map((d) => destItem(d, kind)).join("")}</ul>`
       : '<div class="ad-empty">brak połączeń</div>';
     return `<div class="ad-sec ${kind}"><h3>${icon}${title}<span class="n">${list.length}</span></h3>${body}</div>`;
   };
@@ -443,6 +539,17 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   };
 
   const renderEdit = () => {
+    const tabs = opts.gps
+      ? `<div class="ad-etabs" role="tablist" aria-label="Co edytujesz">${(
+          [
+            ["places", "Miejsca", "Punkty miast i własne miejsca"],
+            ["gps", `GPS<span class="n">${opts.gps.anchors().length}</span>`, "Kalibracje kropki „tu jesteś”"],
+          ] as const
+        )
+          .map(([v, label, title]) => `<button type="button" role="tab" data-etab="${v}" title="${title}" aria-selected="${state.tab === v}">${label}</button>`)
+          .join("")}</div>`
+      : "";
+    if (opts.gps && state.tab === "gps") return renderGpsEdit(tabs);
     const p = state.sel ? byId.get(state.sel) : undefined;
     const unplaced = places.filter((x) => !isPlaced(x) && x.kind !== "custom");
     const own = places.filter((x) => x.kind === "custom").sort((a, b) => a.name.localeCompare(b.name, "pl"));
@@ -470,7 +577,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const exportBox = state.exportOpen
       ? `<textarea class="ad-export" readonly>${esc(JSON.stringify({ polozenia: overrides, napisy: labelOverrides, wlasne: custom }, null, 1))}</textarea>`
       : "";
-    panel.innerHTML = `${head}<div class="ad-scroll">
+    panel.innerHTML = `${tabs}${head}<div class="ad-scroll">
       <div class="ad-sec"><h3>Własne miejsca<span class="n">${own.length}</span></h3>
         ${own.length ? `<ul class="ad-list">${own.map((x) => `<li><div class="ad-item" role="button" tabindex="0" data-pick="${x.id}"><div class="ad-row"><span class="ad-nm">${esc(x.name)}</span><span class="ad-tag">${MAP_NAMES[x.map]}${isPlaced(x) ? "" : " · bez punktu"}</span></div></div></li>`).join("")}</ul>` : '<div class="ad-empty">jeszcze żadnych</div>'}
         ${state.adding ? "" : '<div class="ad-actions tight"><button class="ad-btn" data-act="add">+ Dodaj miejsce</button></div>'}</div>
@@ -482,6 +589,207 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
         </div></div>${exportBox}</div>${footer}`;
   };
 
+  // ---------- GPS ----------
+  /** Dokładność położenia krótko (w napisie) i skąd się wzięła (w podpowiedzi). */
+  const QUALITY: Record<FixQuality, { short: string; why: string }> = {
+    user: { short: "położenie dokładne", why: "Według Twojej kalibracji (Jestem tutaj) w tym obszarze." },
+    stop: { short: "położenie dobre", why: "Liczone od przystanku statku albo dyliżansu w tym obszarze mapy." },
+    area: { short: "położenie średnie", why: "Liczone od środka obszaru nazwanego jak miasto z atlasu." },
+    near: { short: "położenie zgrubne", why: "Ten obszar nie ma kotwic; liczone od sąsiedniego obszaru. Popraw: Edycja → GPS → Jestem tutaj." },
+  };
+  const gpsState = (): GpsState => opts.gps?.state() ?? { fix: null, area: null };
+  const fixText = (g: GpsState) =>
+    g.fix
+      ? `obszar ${esc(g.fix.area)} · ${QUALITY[g.fix.quality].short}${g.fix.map !== state.map ? ` · ${MAP_NAMES[g.fix.map]}` : ""}`
+      : g.area
+        ? `obszar ${esc(g.area)} · bez położenia na atlasie`
+        : "";
+  const fixWhy = (g: GpsState) =>
+    g.fix
+      ? `Obszar z mapy klienta (nie miasto). ${QUALITY[g.fix.quality].why}`
+      : "Tego obszaru nie da się powiązać z atlasem. Nadasz mu położenie przez Edycja → GPS → Jestem tutaj.";
+  const drawMe = () => {
+    const g = gpsState();
+    const f = g.fix;
+    gMe.toggleAttribute("hidden", !f || f.map !== state.map);
+    if (f) {
+      gMe.setAttribute("transform", `translate(${f.x},${f.y})`);
+      gMe.setAttribute("class", `ad-me q-${f.quality}`);
+    }
+    const btn = root.querySelector<HTMLButtonElement>(".ad-locate");
+    if (btn) btn.disabled = !f;
+  };
+  const showMe = () => {
+    const f = gpsState().fix;
+    if (!f) return;
+    setMap(f.map);
+    const fitS = fitScale(stageBox, MAP_BOX);
+    view = centerOn(f, Math.max(view.scale, fitS * 2.5), stageBox, MAP_BOX);
+    applyView();
+    render();
+    drawMe();
+  };
+  const gpsHead = () => {
+    const g = gpsState();
+    const t = fixText(g);
+    if (!t) return "";
+    return `<div class="ad-gps"><span class="ad-gps-dot${g.fix ? "" : " off"}"></span><span class="ad-gps-txt" title="${esc(fixWhy(g))}">Jesteś: ${t}</span>${g.fix ? '<button class="ad-btn" data-act="show-me">Pokaż</button>' : ""}</div>`;
+  };
+  /** Kroki przesunięcia kropki w pikselach mapy (zwykły klik i z Shiftem). */
+  const NUDGE = 2;
+  const NUDGE_BIG = 10;
+  const NUDGE_DIRS: Record<number, [number, number, string]> = {
+    7: [-1, -1, "↖"],
+    8: [0, -1, "↑"],
+    9: [1, -1, "↗"],
+    4: [-1, 0, "←"],
+    6: [1, 0, "→"],
+    1: [-1, 1, "↙"],
+    2: [0, 1, "↓"],
+    3: [1, 1, "↘"],
+  };
+  /** Strzałki: przesuwają zaznaczoną kalibrację albo kropkę tam, gdzie stoisz. */
+  const nudgePad = (selected: boolean) => {
+    const what = selected ? "punkt kalibracji" : "kropkę";
+    const cells = [7, 8, 9, 4, 5, 6, 1, 2, 3]
+      .map((n) =>
+        n === 5
+          ? '<span class="ad-lp ad-nudge-c" aria-hidden="true"></span>'
+          : `<button type="button" class="ad-lp ad-nudge" data-nudge="${n}" title="Przesuń ${what} o ${NUDGE} px (z Shiftem o ${NUDGE_BIG} px)">${NUDGE_DIRS[n][2]}</button>`,
+      )
+      .join("");
+    const txt = selected
+      ? `Strzałki tutaj albo na klawiaturze: o ${NUDGE} px mapy, z Shiftem o ${NUDGE_BIG} px.`
+      : `Poprawia kropkę tam, gdzie stoisz: o ${NUDGE} px mapy, z Shiftem o ${NUDGE_BIG} px (tworzy kalibrację albo poprawia najbliższą).`;
+    return `<div class="ad-labelpos"><div class="ad-lp-grid" role="group" aria-label="Przesuń ${what}">${cells}</div>
+      <div class="ad-lp-text"><b>Przesuń ${what}</b><br>${txt}</div></div>`;
+  };
+
+  const anchorWhere = (a: AnchorInfo) =>
+    !a.found
+      ? "brak lokacji na mapie"
+      : a.steps === 0
+        ? "tutaj"
+        : a.steps !== null
+          ? `${a.steps} ${plural(a.steps, "krok", "kroki", "kroków")} stąd`
+          : a.map !== state.map
+            ? ""
+            : "bez drogi stąd";
+  const anchorTitle = (a: AnchorInfo) => (a.name ? esc(a.name) : `Lokacja #${a.roomId}`);
+
+  const renderGpsEdit = (tabs: string) => {
+    const gps = opts.gps!;
+    const g = gpsState();
+    const anchors = gps.anchors();
+    if (state.anchorSel !== null && !anchors[state.anchorSel]) state.anchorSel = null;
+    const sel = state.anchorSel !== null ? anchors[state.anchorSel] : undefined;
+    const homeBtn = gps.canGoHome() ? '<button class="ad-btn" data-act="a-home" title="Mapa klienta wraca do lokacji sprzed oglądania kalibracji">Wróć do mojej lokacji</button>' : "";
+    let head: string;
+    if (state.calibrating) {
+      head = `<div class="ad-head"><div class="ad-kicker">GPS · nowa kalibracja</div><h2 class="ad-name">Jestem tutaj</h2>
+        <div class="ad-sum">Kliknij na atlasie miejsce, w którym stoi teraz postać.</div>
+        <div class="ad-note">Obszar mapy klienta: ${esc(g.area ?? "")}. ${g.fix ? "Niebieska kropka pokazuje obecne wyliczenie." : "Ten obszar nie ma jeszcze położenia."}</div></div>
+        <div class="ad-actions"><button class="ad-btn" data-act="calib-cancel">Anuluj</button></div>`;
+    } else if (sel) {
+      head = `<div class="ad-head"><div class="ad-kicker">GPS · kalibracja · ${MAP_NAMES[sel.map]}</div><h2 class="ad-name">${esc(sel.area)}</h2>
+        <div class="ad-sum">${[anchorTitle(sel), anchorWhere(sel)].filter(Boolean).join(" · ")}</div>
+        <div class="ad-note">${
+          sel.found
+            ? "Mapa klienta pokazuje tę lokację. Popraw punkt: przeciągnij romb, kliknij atlas albo użyj strzałek."
+            : "Tej lokacji nie ma już na mapie klienta (mapa się zmieniła?). Kalibracja nic nie robi: usuń ją albo zrób nową."
+        }</div></div>
+        ${nudgePad(true)}
+        <div class="ad-actions">
+          <button class="ad-btn" data-act="a-go" ${sel.found ? "" : "disabled"} title="Ustawia mapę klienta w tej lokacji (nic nie wysyła do gry)">Pokaż na mapie gry</button>
+          <button class="ad-btn" data-act="a-lead" ${sel.found ? "" : "disabled"} title="Mapa klienta wyznaczy drogę z Twojej lokacji, jak „Prowadź”">Prowadź</button>
+          <button class="ad-btn danger" data-act="a-del">Usuń</button>
+          <button class="ad-btn" data-act="a-done">Gotowe</button>
+        </div>`;
+    } else {
+      head = `<div class="ad-head"><div class="ad-kicker">Tryb edycji · GPS</div><h2 class="ad-name">Kalibracje</h2>
+        <div class="ad-sum">${g.fix || g.area ? `Jesteś: ${fixText(g)}` : "Mapa klienta nie zna teraz Twojej lokacji."}</div></div>
+        <div class="ad-actions"><button class="ad-btn" data-act="calib" ${g.area ? "" : "disabled"} title="Następne kliknięcie atlasu zapisze, gdzie stoisz">Jestem tutaj</button>${homeBtn}</div>
+        ${g.fix ? nudgePad(false) : ""}`;
+    }
+    if (sel && homeBtn) head = head.replace('<div class="ad-actions">', `<div class="ad-actions">${homeBtn}`);
+
+    // Lista: obszar, w którym stoisz, pierwszy; w obszarze od najbliższej.
+    const hereArea = g.fix?.area ?? g.area;
+    const groups = new Map<string, AnchorInfo[]>();
+    for (const a of anchors) groups.set(a.area, [...(groups.get(a.area) ?? []), a]);
+    const order = [...groups.keys()].sort((a, b) => Number(b === hereArea) - Number(a === hereArea) || a.localeCompare(b, "pl"));
+    const item = (a: AnchorInfo) =>
+      `<li><div class="ad-item${a.index === state.anchorSel ? " is-sel" : ""}${a.found ? "" : " is-lost"}" role="button" tabindex="0" data-anchor="${a.index}" title="Pokaż na atlasie i na mapie gry">
+        <div class="ad-row"><i class="ad-dia" aria-hidden="true"></i><span class="ad-nm">${anchorTitle(a)}</span><span class="ad-tag">${[anchorWhere(a), a.map !== state.map ? MAP_NAMES[a.map] : ""].filter(Boolean).join(" · ")}</span></div></div></li>`;
+    const list = order.length
+      ? order
+          .map((area) => {
+            const items = groups.get(area)!.sort((a, b) => (a.steps ?? Infinity) - (b.steps ?? Infinity) || a.roomId - b.roomId);
+            return `<div class="ad-sec"><h3>${esc(area)}${area === hereArea ? '<span class="ad-here">tu jesteś</span>' : ""}<span class="n">${items.length}</span></h3><ul class="ad-list">${items.map(item).join("")}</ul></div>`;
+          })
+          .join("")
+      : '<div class="ad-hint">Nie masz jeszcze kalibracji. Stań w grze w miejscu, które znasz na atlasie, kliknij „Jestem tutaj” i wskaż je na mapie.</div>';
+    const lost = gps.lost();
+    const lostTxt = [
+      lost.user ? `${lost.user} ${plural(lost.user, "kalibracja", "kalibracje", "kalibracji")} bez obszaru na mapie` : "",
+      lost.stops ? `${lost.stops} ${plural(lost.stops, "przystanek", "przystanki", "przystanków")} nieznalezionych na mapie` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    panel.innerHTML = `${tabs}${head}<div class="ad-scroll">${list}
+      <div class="ad-sec"><h3>Jak to działa</h3>
+        <div class="ad-hint">Kalibracja przypina kropkę w jednej lokacji; poprawka działa w okolicy (ok. 15 kroków) i słabnie z odległością, więc wzdłuż drogi dodawaj je co kilkanaście kroków. Na atlasie kalibracje to niebieskie romby, na mapie klienta są podświetlone. Prawy przycisk na lokacji mapy klienta: „Atlas: pokaż na atlasie” i „Atlas: kalibruj tę lokację”.${lostTxt ? ` Uwaga: ${lostTxt}.` : ""}</div>
+        <div class="ad-actions tight"><button class="ad-btn" data-act="recalc" title="Liczy położenia od nowa z obecnej mapy klienta (po zmianach mapy)">Przelicz położenia</button></div></div>
+      </div>${footer}`;
+  };
+
+  /** Romby kalibracji na atlasie (tylko w zakładce GPS edycji). */
+  const gpsEditing = () => !!opts.gps && state.edit && state.tab === "gps";
+  const drawAnchors = () => {
+    gAnchors.textContent = "";
+    if (!gpsEditing()) return;
+    const k = pinK();
+    for (const a of opts.gps!.anchors()) {
+      if (a.map !== state.map) continue;
+      const cls = ["ad-anchor"];
+      if (a.index === state.anchorSel) cls.push("is-sel");
+      if (!a.found) cls.push("is-lost");
+      const g = svgEl("g", { class: cls.join(" "), "data-i": a.index, transform: `translate(${a.x},${a.y})` }, gAnchors);
+      const pin = svgEl("g", { class: "ad-apin", transform: `scale(${k})` }, g);
+      svgEl("circle", { class: "hit", r: 9 }, pin);
+      svgEl("rect", { class: "d", x: -2.75, y: -2.75, width: 5.5, height: 5.5, transform: "rotate(45)" }, pin);
+      const t = svgEl("title", {}, g);
+      t.textContent = `${a.area} · ${a.name || `#${a.roomId}`}`;
+    }
+    // Zaznaczony na wierzchu.
+    const s = gAnchors.querySelector(".ad-anchor.is-sel");
+    if (s) gAnchors.appendChild(s);
+  };
+
+  /** Zaznacza kalibrację: mapa klienta staje w jej lokacji, atlas pokazuje romb. */
+  const selectAnchor = (i: number, focus: boolean) => {
+    const gps = opts.gps;
+    const a = gps?.anchors()[i];
+    if (!gps || !a) return;
+    state.anchorSel = i;
+    state.calibrating = false;
+    gps.goTo(i);
+    if (a.map !== state.map) setMap(a.map);
+    if (focus) {
+      const fitS = fitScale(stageBox, MAP_BOX);
+      view = centerOn(a, Math.max(view.scale, fitS * 2.5), stageBox, MAP_BOX);
+      applyView();
+    }
+    render();
+  };
+  const nudgeSelected = (dx: number, dy: number) => {
+    const gps = opts.gps;
+    const a = state.anchorSel !== null ? gps?.anchors()[state.anchorSel] : undefined;
+    if (!gps || !a) return false;
+    gps.moveAnchor(a.index, a.map, a.x + dx, a.y + dy);
+    return true;
+  };
+
   const renderPanel = () => {
     root.classList.toggle("is-search", !!state.query.trim() && !state.edit);
     if (state.edit) return renderEdit();
@@ -490,7 +798,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     if (!p) {
       const n = places.filter((x) => x.map === state.map && isPlaced(x)).length;
       panel.innerHTML = `<div class="ad-head"><div class="ad-kicker">${MAP_NAMES[state.map]}</div><h2 class="ad-name">Wybierz miasto</h2>
-        <div class="ad-sum">${n} miejsc na mapie</div></div>
+        <div class="ad-sum">${n} miejsc na mapie</div>${gpsHead()}</div>
         <div class="ad-scroll"><div class="ad-hint">Kliknij punkt na mapie, żeby zobaczyć, dokąd płyną statki i jadą dyliżanse.
         Kliknięcie celu na liście przenosi do tego miasta.<br><br>Kółko myszy albo dwa palce przybliżają mapę, przeciąganie ją przesuwa.</div></div>${footer}`;
       return;
@@ -498,7 +806,8 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const c = currentConnections()!;
     const sum = `${c.ship.length} ${plural(c.ship.length, "cel", "cele", "celów")} statkiem · ${c.carriage.length} ${plural(c.carriage.length, "cel", "cele", "celów")} dyliżansem`;
     panel.innerHTML = `<div class="ad-head"><div class="ad-kicker">${MAP_NAMES[p.map]}</div><h2 class="ad-name">${esc(p.name)}</h2>
-      <div class="ad-sum">${sum}</div>${placeNote(p)}</div>
+      <div class="ad-sum">${sum}</div>${placeNote(p)}
+      ${c.ship.length + c.carriage.length > 1 ? `<div class="ad-sort" role="group" aria-label="Kolejność połączeń"><span>Kolejność:</span>${SORT_MODES.map((m) => `<button type="button" data-sort="${m.value}" title="${m.title}" aria-pressed="${m.value === state.sort}">${m.label}</button>`).join("")}</div>` : ""}</div>
       <div class="ad-scroll">${
         p.kind === "custom" && !c.ship.length && !c.carriage.length
           ? '<div class="ad-hint">Stąd nie ma statku ani dyliżansu. Połączenia pojawią się same, gdy nazwa miejsca będzie taka jak nazwa przystanku w grze.</div>'
@@ -519,10 +828,13 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     edit.setAttribute("aria-pressed", String(state.edit));
     root.classList.toggle("is-edit", state.edit);
     root.classList.toggle("no-labels", !state.filters.labels);
+    root.classList.toggle("is-gps", gpsEditing());
+    opts.gps?.highlight(gpsEditing());
   };
 
   const render = () => {
     syncBar();
+    drawAnchors();
     renderRoutes();
     layoutLabels();
     renderPanel();
@@ -535,11 +847,16 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     img.src = opts.images[m];
     renderCities();
     fit();
+    drawMe();
+    drawAnchors();
   };
 
   const select = (id: string | null, focus = false) => {
     state.sel = id;
-    if (id) state.adding = false;
+    if (id) {
+      state.adding = false;
+      state.calibrating = false;
+    }
     state.hl = null;
     const p = id ? byId.get(id) : undefined;
     // Także miejsce bez punktu: punkt stawia się na jego własnej mapie.
@@ -643,19 +960,89 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       state.edit = !state.edit;
       state.exportOpen = false;
       state.adding = false;
+      state.calibrating = false;
+      state.anchorSel = null;
       render();
+      return;
+    }
+    const etab = t.closest<HTMLElement>("[data-etab]");
+    if (etab) {
+      state.tab = etab.dataset.etab as "places" | "gps";
+      state.sel = null;
+      state.adding = false;
+      state.calibrating = false;
+      state.anchorSel = null;
+      render();
+      return;
+    }
+    const anchorItem = t.closest<HTMLElement>("[data-anchor]");
+    if (anchorItem) {
+      selectAnchor(Number(anchorItem.dataset.anchor), true);
       return;
     }
     const z = t.closest<HTMLElement>("[data-zoom]");
     if (z) {
-      if (z.dataset.zoom === "fit") fit();
+      if (z.dataset.zoom === "me") showMe();
+      else if (z.dataset.zoom === "fit") fit();
       else zoomBy(z.dataset.zoom === "in" ? 1.6 : 1 / 1.6);
+      return;
+    }
+    const nudgeBtn = t.closest<HTMLElement>("[data-nudge]");
+    if (nudgeBtn) {
+      const [dx, dy] = NUDGE_DIRS[Number(nudgeBtn.dataset.nudge)];
+      const step = (e as MouseEvent).shiftKey ? NUDGE_BIG : NUDGE;
+      if (!nudgeSelected(dx * step, dy * step) && opts.gps?.nudge(dx * step, dy * step)) {
+        // Kalibracja tam, gdzie stoisz, jest teraz ostatnia na liście.
+        state.anchorSel = opts.gps.anchors().length - 1;
+        render();
+      }
+      // Panel rysuje się od nowa (onChange); fokus wraca na ten sam przycisk.
+      root.querySelector<HTMLElement>(`[data-nudge="${nudgeBtn.dataset.nudge}"]`)?.focus();
+      return;
+    }
+    const sortBtn = t.closest<HTMLElement>("[data-sort]");
+    if (sortBtn) {
+      state.sort = sortBtn.dataset.sort as SortMode;
+      store.set(KEY_SORT, state.sort);
+      renderPanel();
       return;
     }
     const act = t.closest<HTMLElement>("[data-act]");
     if (act) {
       const a = act.dataset.act;
-      if (a === "add") {
+      if (a === "show-me") {
+        showMe();
+      } else if (a === "calib") {
+        state.calibrating = true;
+        state.sel = null;
+        state.adding = false;
+        state.anchorSel = null;
+        render();
+      } else if (a === "a-go" && state.anchorSel !== null) {
+        selectAnchor(state.anchorSel, true);
+      } else if (a === "a-lead" && state.anchorSel !== null) {
+        opts.gps?.lead(state.anchorSel);
+      } else if (a === "a-home") {
+        opts.gps?.goHome();
+      } else if (a === "a-done") {
+        state.anchorSel = null;
+        render();
+      } else if (a === "a-del" && state.anchorSel !== null) {
+        if (act.dataset.confirm) {
+          const i = state.anchorSel;
+          state.anchorSel = null;
+          opts.gps?.removeAnchor(i);
+          render();
+        } else {
+          act.dataset.confirm = "1";
+          act.textContent = "Na pewno usunąć?";
+        }
+      } else if (a === "calib-cancel") {
+        state.calibrating = false;
+        render();
+      } else if (a === "recalc") {
+        opts.gps?.recalc();
+      } else if (a === "add") {
         state.adding = true;
         state.sel = null;
         render();
@@ -758,6 +1145,22 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       }
       return;
     }
+    if (gpsEditing()) {
+      const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const d = arrows[e.key];
+      if (d && state.anchorSel !== null) {
+        e.preventDefault();
+        const step = e.shiftKey ? NUDGE_BIG : NUDGE;
+        nudgeSelected(d[0] * step, d[1] * step);
+        return;
+      }
+      if (e.key === "Escape" && (state.calibrating || state.anchorSel !== null)) {
+        state.calibrating = false;
+        state.anchorSel = null;
+        render();
+        return;
+      }
+    }
     if (state.edit && state.sel && /^[1-9]$/.test(e.key)) {
       e.preventDefault();
       setLabel(state.sel, Number(e.key));
@@ -767,7 +1170,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     else if (e.key === "+" || e.key === "=") zoomBy(1.6);
     else if (e.key === "-") zoomBy(1 / 1.6);
     else if (e.key === "Enter" || e.key === " ") {
-      const go = (e.target as HTMLElement).closest<HTMLElement>(".ad-item[data-go],[data-pick]");
+      const go = (e.target as HTMLElement).closest<HTMLElement>(".ad-item[data-go],[data-pick],[data-anchor]");
       if (go) {
         e.preventDefault();
         go.click();
@@ -778,7 +1181,15 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   // Mysz i dotyk na mapie: przeciąganie przesuwa, dwa palce przybliżają,
   // krótkie kliknięcie wybiera miasto. W trybie edycji przeciągnięcie punktu go przesuwa.
   const pointers = new Map<number, { x: number; y: number }>();
-  let gesture: { kind: "pan" | "pinch" | "drag" | "none"; moved: boolean; startX: number; startY: number; dragId?: string; pinchDist?: number } = {
+  let gesture: {
+    kind: "pan" | "pinch" | "drag" | "none";
+    moved: boolean;
+    startX: number;
+    startY: number;
+    dragId?: string;
+    dragAnchor?: number;
+    pinchDist?: number;
+  } = {
     kind: "none",
     moved: false,
     startX: 0,
@@ -788,7 +1199,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const r = stage.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const cityAt = (e: Event) => (e.target as Element).closest?.(".ad-city")?.getAttribute("data-id") ?? null;
+  const cityAt = (e: Event) => (gpsEditing() ? null : ((e.target as Element).closest?.(".ad-city")?.getAttribute("data-id") ?? null));
+  const anchorAt = (e: Event) => {
+    const v = gpsEditing() ? (e.target as Element).closest?.(".ad-anchor")?.getAttribute("data-i") : null;
+    return v != null ? Number(v) : null;
+  };
 
   on(stage, "pointerdown", (e) => {
     if ((e.target as Element).closest(".ad-zoom")) return;
@@ -799,6 +1214,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       gesture = { kind: "pinch", moved: true, startX: 0, startY: 0, pinchDist: Math.hypot(a.x - b.x, a.y - b.y) };
+      return;
+    }
+    const ai = anchorAt(e);
+    if (ai !== null) {
+      gesture = { kind: "drag", moved: false, startX: p.x, startY: p.y, dragAnchor: ai };
       return;
     }
     const id = cityAt(e);
@@ -824,6 +1244,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       stage.classList.add("is-panning");
       view = clampView({ ...view, tx: view.tx + p.x - prev.x, ty: view.ty + p.y - prev.y }, stageBox, MAP_BOX);
       applyView();
+    } else if (gesture.kind === "drag" && gesture.dragAnchor !== undefined) {
+      const m = toMap(view, p.x, p.y);
+      const node = gAnchors.querySelector(`.ad-anchor[data-i="${gesture.dragAnchor}"]`);
+      node?.setAttribute("transform", `translate(${clamp(m.x, 0, MAP_W)},${clamp(m.y, 0, MAP_H)})`);
+      node?.classList.add("dragging");
     } else if (gesture.kind === "drag" && gesture.dragId) {
       const m = toMap(view, p.x, p.y);
       const node = cityNode(gesture.dragId);
@@ -841,13 +1266,32 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       return;
     }
     const p = local(e);
-    if (gesture.kind === "drag" && gesture.dragId && gesture.moved) {
+    if (gesture.kind === "drag" && gesture.dragAnchor !== undefined) {
+      const i = gesture.dragAnchor;
+      if (gesture.moved) {
+        const m = toMap(view, p.x, p.y);
+        opts.gps?.moveAnchor(i, state.map, m.x, m.y);
+      }
+      if (e.type === "pointerup" && state.anchorSel !== i) selectAnchor(i, false);
+      else drawAnchors();
+    } else if (gesture.kind === "drag" && gesture.dragId && gesture.moved) {
       const m = toMap(view, p.x, p.y);
       state.sel = gesture.dragId;
       placeAt(gesture.dragId, m.x, m.y);
     } else if (!gesture.moved && e.type === "pointerup") {
       const id = cityAt(e) ?? gesture.dragId ?? null;
-      if (id) select(state.sel === id && !state.edit ? null : id);
+      if (gpsEditing()) {
+        const m = toMap(view, p.x, p.y);
+        const x = clamp(m.x, 0, MAP_W);
+        const y = clamp(m.y, 0, MAP_H);
+        if (state.calibrating) {
+          if (opts.gps?.here(state.map, x, y)) {
+            state.calibrating = false;
+            state.anchorSel = opts.gps.anchors().length - 1;
+          }
+        } else if (state.anchorSel !== null) opts.gps?.moveAnchor(state.anchorSel, state.map, x, y);
+        render();
+      } else if (id) select(state.sel === id && !state.edit ? null : id);
       else if (state.edit && state.sel) {
         const m = toMap(view, p.x, p.y);
         placeAt(state.sel, m.x, m.y);
@@ -875,10 +1319,13 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     zoomBy(2, p.x, p.y);
   });
 
+  let probeTimer: ReturnType<typeof setTimeout> | undefined;
+
   // ---------- start ----------
   img.src = opts.images[state.map];
   renderCities();
   render();
+  drawMe();
   // Pierwszy pomiar po wstawieniu do okna.
   requestAnimationFrame(() => fit());
 
@@ -889,9 +1336,67 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       applyView();
       layoutLabels();
     },
+    updateGps() {
+      drawMe();
+      drawAnchors();
+      opts.gps?.highlight(gpsEditing());
+      if (!state.sel || state.edit) renderPanel();
+    },
+    showRoom(roomId) {
+      const f = opts.gps?.locateRoom(roomId);
+      if (!f) return false;
+      setMap(f.map);
+      const go = () => {
+        measure();
+        if (stageBox.w === 0) return;
+        const fitS = fitScale(stageBox, MAP_BOX);
+        view = centerOn(f, Math.max(view.scale, fitS * 2.5), stageBox, MAP_BOX);
+        applyView();
+      };
+      go();
+      // Świeżo otwarte okno: pierwsze dopasowanie mapy (fit) przychodzi w następnej klatce.
+      requestAnimationFrame(go);
+      gProbe.setAttribute("transform", `translate(${f.x},${f.y})`);
+      gProbe.removeAttribute("hidden");
+      clearTimeout(probeTimer);
+      probeTimer = setTimeout(() => gProbe.setAttribute("hidden", ""), 6000);
+      render();
+      return true;
+    },
+    calibrate() {
+      state.edit = true;
+      state.tab = "gps";
+      state.sel = null;
+      state.adding = false;
+      state.anchorSel = null;
+      state.calibrating = true;
+      render();
+    },
+    hidden() {
+      opts.gps?.highlight(false);
+    },
+    reload() {
+      custom = sanitizeCustom(store.get(KEY_CUSTOM, []));
+      rebuildDefs();
+      overrides = sanitizeOverrides(store.get(KEY_POSITIONS, {}), ids);
+      labelOverrides = sanitizeLabels(store.get(KEY_LABELS, {}), ids);
+      rebuildPlaces();
+      const f = store.get<Partial<Filters>>(KEY_FILTERS, {}) ?? {};
+      state.filters = { ship: f.ship !== false, carriage: f.carriage !== false, labels: f.labels !== false };
+      const sort = store.get<unknown>(KEY_SORT, "time");
+      state.sort = SORT_MODES.some((m) => m.value === sort) ? (sort as SortMode) : "time";
+      Object.assign(state, { sel: null, hl: null, adding: false, calibrating: false, anchorSel: null, exportOpen: false });
+      const m = store.get<unknown>(KEY_MAP, state.map);
+      if (MAP_IDS.includes(m as MapId) && m !== state.map) setMap(m as MapId);
+      else renderCities();
+      render();
+      drawMe();
+    },
     dispose() {
       resizeObserver?.disconnect();
       clearTimeout(layoutTimer);
+      clearTimeout(probeTimer);
+      opts.gps?.highlight(false);
       for (const off of listeners) off();
       listeners.length = 0;
     },

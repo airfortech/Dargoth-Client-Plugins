@@ -3,6 +3,8 @@
  * `sanitize`, które pilnuje typów i granic wszystkiego z pamięci i formularza.
  */
 
+import { POS_DEFAULTS, sanitizePos, type WindowPos } from "./windowPos";
+
 /** Gdzie jest przycisk otwierający atlas. */
 export type ButtonPlace = "commandBar" | "footer" | "widget" | "none";
 
@@ -12,9 +14,13 @@ export interface Settings {
   size: number;
   /** Jak mocno kropki i napisy rosną przy przybliżaniu, w % (0 = wcale, 100 = razem z mapą). */
   growth: number;
+  /** Kropka „tu jesteś” na atlasie, liczona z lokacji na mapie klienta. */
+  gps: boolean;
+  /** Położenie i wielkość okna atlasu. */
+  window: WindowPos;
 }
 
-export const DEFAULTS: Settings = { button: "commandBar", size: 100, growth: 40 };
+export const DEFAULTS: Settings = { button: "commandBar", size: 100, growth: 40, gps: true, window: POS_DEFAULTS };
 
 export const BUTTON_PLACES: { value: ButtonPlace; label: string; hint: string }[] = [
   { value: "commandBar", label: "Obok linii komend", hint: "Przycisk przy polu do wpisywania komend, jak przyciski z Ustawienia → Stopka." },
@@ -63,6 +69,8 @@ export function sanitize(raw: unknown): Settings {
   const out: Settings = { ...DEFAULTS };
   if (BUTTON_PLACES.some((p) => p.value === input.button)) out.button = input.button as ButtonPlace;
   for (const f of NUMBER_FIELDS) out[f.key] = clampNum(input[f.key], f, DEFAULTS[f.key]);
+  if (typeof input.gps === "boolean") out.gps = input.gps;
+  out.window = sanitizePos(input.window);
   return out;
 }
 

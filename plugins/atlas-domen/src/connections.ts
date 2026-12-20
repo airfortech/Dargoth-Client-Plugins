@@ -25,6 +25,8 @@ export interface Leg {
   via: string[];
   /** id miejsc od startu do celu (bez przystanków spoza listy miejsc). */
   path: string[];
+  /** Który to przystanek tej linii, licząc od startu (1 = następny). */
+  stops: number;
 }
 
 export interface Destination {
@@ -74,7 +76,7 @@ export function connectionsFrom(
         const prev = d.legs.find((l) => l.transport === t.name);
         const id = ids[j];
         const legPath = id && path[path.length - 1] !== id ? [...path, id] : [...path];
-        const leg: Leg = { transport: t.name, kind: t.kind, seconds, via: [...via], path: legPath };
+        const leg: Leg = { transport: t.name, kind: t.kind, seconds, via: [...via], path: legPath, stops: k };
         if (!prev) d.legs.push(leg);
         else if (shorter(leg, prev)) Object.assign(prev, leg);
         if (ids[j] !== ids[i]) via.push(stop.label);
@@ -135,6 +137,32 @@ function shorter(a: Leg, b: Leg): boolean {
 }
 
 /** Najkrótszy znany czas do celu (Infinity, gdy nieznany). */
+/** Kolejność listy połączeń: po czasie, alfabetycznie albo po kolei na trasie. */
+export type SortMode = "time" | "name" | "route";
+export const SORT_MODES: { value: SortMode; label: string; title: string }[] = [
+  { value: "time", label: "czas", title: "Najkrótszy przejazd na górze" },
+  { value: "name", label: "nazwa", title: "Alfabetycznie" },
+  { value: "route", label: "trasa", title: "Linia po linii, przystanki w kolejności kursu" },
+];
+
+/** Linia i numer przystanku, którymi cel jest najbliżej (do sortowania po trasie). */
+function nearestLeg(d: Destination): Leg {
+  return d.legs.reduce((a, b) => (b.stops < a.stops || (b.stops === a.stops && b.transport < a.transport) ? b : a));
+}
+
+export function sortDestinations(list: Destination[], mode: SortMode, nameOf: (d: Destination) => string): Destination[] {
+  const byName = (a: Destination, b: Destination) => nameOf(a).localeCompare(nameOf(b), "pl");
+  const out = [...list];
+  if (mode === "name") return out.sort(byName);
+  if (mode === "route")
+    return out.sort((a, b) => {
+      const la = nearestLeg(a);
+      const lb = nearestLeg(b);
+      return la.transport.localeCompare(lb.transport, "pl") || la.stops - lb.stops || byName(a, b);
+    });
+  return out.sort((a, b) => best(a) - best(b) || byName(a, b));
+}
+
 export function best(d: Destination): number {
   let m = Infinity;
   for (const l of d.legs) if (l.seconds !== null && l.seconds < m) m = l.seconds;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import TRANSPORTS from "../src/data/transports.json";
 import { PLACES } from "../src/data/placesData";
-import { connectionsFrom, formatTime, routeEdges, type Transport } from "../src/connections";
+import { connectionsFrom, formatTime, routeEdges, sortDestinations, type Transport } from "../src/connections";
 import { labelIndex, normLabel, resolver } from "../src/places";
 
 const transports = TRANSPORTS as Transport[];
@@ -144,5 +144,22 @@ describe("formatTime", () => {
     expect(formatTime(95)).toBe("1:35");
     expect(formatTime(42)).toBe("0:42");
     expect(formatTime(null)).toBe("");
+  });
+});
+
+describe("kolejność połączeń", () => {
+  const c = connectionsFrom("nuln", transports, resolve);
+  const nameOf = (d: { placeId: string | null; label: string }) => d.placeId ?? d.label;
+  it("po czasie: najkrótszy przejazd na górze", () => {
+    expect(sortDestinations(c.ship, "time", nameOf).map(nameOf)).toEqual(["kraina-zgromadzenia", "bogenhafen", "kreutzhofen", "blekitna-wstega"]);
+  });
+  it("alfabetycznie", () => {
+    expect(sortDestinations(c.ship, "name", nameOf).map(nameOf)).toEqual(["blekitna-wstega", "bogenhafen", "kraina-zgromadzenia", "kreutzhofen"]);
+  });
+  it("po trasie: linia po linii, przystanki w kolejności kursu", () => {
+    // Linia Blekitna Wstega - Kreutzhofen staje w Nuln dwa razy (w obie strony), więc
+    // Kreutzhofen i Kraina Zgromadzenia są oba następnym przystankiem (remis: alfabetycznie),
+    // Blekitna Wstega drugim; potem linia Nuln - Bogenhafen.
+    expect(sortDestinations(c.ship, "route", nameOf).map(nameOf)).toEqual(["kraina-zgromadzenia", "kreutzhofen", "blekitna-wstega", "bogenhafen"]);
   });
 });
