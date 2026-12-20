@@ -1,5 +1,6 @@
 import { connectionsFrom, edgeKey, formatTime, routeEdges, type Destination, type Transport, type TransportKind } from "./connections";
 import { arcPath, centerOn, clampView, fitScale, toMap, zoomAt, type Box, type View } from "./geometry";
+import { customToDef, isCustomId, MAX_NAME, MAX_NOTE, newCustomId, sanitizeCustom, type CustomPlace } from "./custom";
 import { DEFAULTS as DEFAULT_SETTINGS, pinScale, type Settings } from "./settings";
 import { autoPlace, isLabelPos, labelGeom, sanitizeLabels, type LabelOverrides, type LabelPos } from "./labels";
 import {
@@ -8,6 +9,7 @@ import {
   fold,
   isPlaced,
   labelIndex,
+  resolver,
   MAP_H,
   MAP_IDS,
   MAP_NAMES,
@@ -52,6 +54,7 @@ const KEY_MAP = "mapa";
 const KEY_FILTERS = "filtry";
 const KEY_POSITIONS = "polozenia";
 const KEY_LABELS = "napisy";
+const KEY_CUSTOM = "wlasne";
 const MAP_BOX: Box = { w: MAP_W, h: MAP_H };
 const SVG = "http://www.w3.org/2000/svg";
 const DRAG_PX = 4;
@@ -76,9 +79,25 @@ const esc = (s: string) =>
 export function createAtlasView(opts: AtlasOptions): AtlasView {
   const doc = document;
   const { transports, store } = opts;
-  const ids = new Set(opts.places.map((p) => p.id));
-  const index = labelIndex(opts.places);
-  const resolve = (label: string) => index.get(label.toLowerCase()) ?? null;
+  // Miejsca: wbudowane i własne gracza. Przy zmianie własnych wszystko liczy się od nowa.
+  let custom: CustomPlace[] = sanitizeCustom(store.get(KEY_CUSTOM, []));
+  let defs: PlaceDef[] = [];
+  let ids = new Set<string>();
+  let resolve: (label: string) => string | null = () => null;
+  let degree = new Map<string, number>();
+  const rebuildDefs = () => {
+    const own = custom.map(customToDef);
+    defs = [...opts.places, ...own];
+    ids = new Set(defs.map((p) => p.id));
+    // Własne podane pierwsze: przy tej samej nazwie wygrywa miejsce wbudowane.
+    resolve = resolver(labelIndex([...own, ...opts.places]));
+    degree = new Map();
+    for (const p of defs) {
+      const c = connectionsFrom(p.id, transports, resolve);
+      degree.set(p.id, c.ship.length + c.carriage.length);
+    }
+  };
+  rebuildDefs();
 
   let overrides: Overrides = sanitizeOverrides(store.get(KEY_POSITIONS, {}), ids);
   let labelOverrides: LabelOverrides = sanitizeLabels(store.get(KEY_LABELS, {}), ids);
@@ -88,7 +107,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   let places: Place[] = [];
   let byId = new Map<string, Place>();
   const rebuildPlaces = () => {
-    places = applyOverrides(opts.places, overrides);
+    places = applyOverrides(defs, overrides);
     byId = new Map(places.map((p) => [p.id, p]));
   };
   rebuildPlaces();
@@ -102,17 +121,14 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     edit: false,
     query: "",
     exportOpen: false,
+    /** Formularz nowego miejsca w trybie edycji. */
+    adding: false,
     filters: {
       ship: storedFilters.ship !== false,
       carriage: storedFilters.carriage !== false,
       labels: storedFilters.labels !== false,
     } as Filters,
   };
-  const degree = new Map<string, number>();
-  for (const p of opts.places) {
-    const c = connectionsFrom(p.id, transports, resolve);
-    degree.set(p.id, c.ship.length + c.carriage.length);
-  }
 
   // ---------- DOM ----------
   const root = doc.createElement("div");
@@ -221,7 +237,8 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       const cls = ["ad-city"];
       if ((degree.get(p.id) ?? 0) >= HUB) cls.push("hub");
       if (p.kind === "approx" && !p.edited) cls.push("approx");
-      if (p.edited) cls.push("edited");
+      if (p.kind === "custom") cls.push("own");
+      else if (p.edited) cls.push("edited");
       const g = svgEl("g", { class: cls.join(" "), "data-id": p.id, transform: `translate(${p.x},${p.y})` }, gCities);
       const pin = svgEl("g", { class: "ad-pin", transform: `scale(${k})` }, g);
       svgEl("circle", { class: "pulse", r: 8 }, pin);
@@ -272,6 +289,13 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       t.setAttribute("text-anchor", geo.anchor);
       g.dataset.lpos = String(p);
     }
+    syncPicker();
+  };
+  /** Siatka „Położenie napisu” w edycji pokazuje, gdzie automat położył napis teraz. */
+  const syncPicker = () => {
+    if (!state.edit || !state.sel || manualLabel(state.sel)) return;
+    const shown = cityNode(state.sel)?.dataset.lpos;
+    for (const b of panel.querySelectorAll<HTMLElement>(".ad-lp")) b.classList.toggle("is-auto", b.dataset.label === shown);
   };
   let layoutTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleLayout = () => {
@@ -326,7 +350,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     return id ? byId.get(id)!.name : label;
   };
 
-  const footer = `<div class="ad-foot"><span class="s"><i></i>statek</span><span class="c"><i></i>dyliżans</span><span class="a"><i></i>położenie przybliżone</span></div>`;
+  const footer = `<div class="ad-foot"><span class="s"><i></i>statek</span><span class="c"><i></i>dyliżans</span><span class="a"><i></i>położenie przybliżone</span><span class="w"><i></i>własne miejsce</span></div>`;
 
   const destItem = (d: Destination, kind: TransportKind) => {
     const to = d.placeId ? byId.get(d.placeId) : undefined;
@@ -361,6 +385,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   };
 
   const placeNote = (p: Place) => {
+    if (p.kind === "custom") {
+      const note = p.source ? `<div class="ad-note ad-own-note">${esc(p.source)}</div>` : "";
+      const where = isPlaced(p) ? "" : " Nie ma punktu na mapie.";
+      return `${note}<div class="ad-sum">Miejsce dodane przez Ciebie.${where}</div>`;
+    }
     if (p.edited) return `<div class="ad-note">Położenie ustawione przez Ciebie w trybie edycji.</div>`;
     if (p.kind === "approx") return `<div class="ad-note">Położenie przybliżone: ${esc(p.source ?? "")}. Popraw je w trybie edycji.</div>`;
     if (p.kind === "printed") return `<div class="ad-note">Położenie z grafiki mapy: ${esc(p.source ?? "")}.</div>`;
@@ -395,12 +424,36 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       <div class="ad-lp-text"><b>Położenie napisu</b><br>Kliknij pole albo naciśnij 1–9 na klawiaturze numerycznej. A (5) ustawia napis automatycznie, tak żeby nie nachodził na inne.</div></div>`;
   };
 
+  /** Formularz własnego miejsca: nazwa, mapa, notatka. */
+  const placeForm = (mode: "add" | "edit", c: Pick<CustomPlace, "name" | "map" | "note">) => {
+    const maps = MAP_IDS.map((m) => `<option value="${m}"${m === c.map ? " selected" : ""}>${MAP_NAMES[m]}</option>`).join("");
+    const linked = mode === "edit" && state.sel ? degree.get(state.sel) ?? 0 : 0;
+    const hint =
+      mode === "edit" && linked
+        ? `Nazwa pasuje do przystanku w grze: ${linked} ${plural(linked, "połączenie", "połączenia", "połączeń")}.`
+        : "Gdy nazwa jest taka jak przystanek statku albo dyliżansu w grze (np. Przełęcz), miejsce dostanie połączenia.";
+    return `<form class="ad-form" data-form="${mode}" autocomplete="off">
+      <label><span>Nazwa</span><input class="ad-input" name="name" type="text" maxlength="${MAX_NAME}" required value="${esc(c.name)}"></label>
+      <div class="ad-form-hint">${hint}</div>
+      <label><span>Mapa</span><select class="ad-input" name="map">${maps}</select></label>
+      <label><span>Notatka</span><textarea class="ad-input" name="note" rows="3" maxlength="${MAX_NOTE}" placeholder="np. co tam jest, jak dojść">${esc(c.note)}</textarea></label>
+      <div class="ad-actions tight">
+        <button type="submit" class="ad-btn">${mode === "add" ? "Dodaj" : "Zapisz zmiany"}</button>
+        ${mode === "add" ? '<button type="button" class="ad-btn" data-act="cancel-add">Anuluj</button>' : '<button type="button" class="ad-btn danger" data-act="delete">Usuń miejsce</button>'}
+      </div></form>`;
+  };
+
   const renderEdit = () => {
     const p = state.sel ? byId.get(state.sel) : undefined;
-    const unplaced = places.filter((x) => !isPlaced(x));
-    const editedCount = new Set([...Object.keys(overrides), ...Object.keys(labelOverrides)]).size;
+    const unplaced = places.filter((x) => !isPlaced(x) && x.kind !== "custom");
+    const own = places.filter((x) => x.kind === "custom").sort((a, b) => a.name.localeCompare(b.name, "pl"));
+    const editedCount = new Set([...Object.keys(overrides), ...Object.keys(labelOverrides)].filter((id) => !isCustomId(id))).size;
     let head: string;
-    if (!p) {
+    if (state.adding) {
+      head = `<div class="ad-head"><div class="ad-kicker">Tryb edycji</div><h2 class="ad-name">Nowe miejsce</h2>
+        <div class="ad-sum">Dowolne miejsce z gry. Punkt na mapie postawisz po dodaniu albo wcale.</div></div>
+        ${placeForm("add", { name: "", map: state.map, note: "" })}`;
+    } else if (!p) {
       head = `<div class="ad-head"><div class="ad-kicker">Tryb edycji</div><h2 class="ad-name">Wybierz miasto</h2>
         <div class="ad-sum">Przeciągnij punkt na mapie albo wybierz miasto i kliknij mapę.</div></div>`;
     } else {
@@ -408,16 +461,20 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       head = `<div class="ad-head"><div class="ad-kicker">Tryb edycji · ${MAP_NAMES[p.map]}</div><h2 class="ad-name">${esc(p.name)}</h2>
         <div class="ad-sum">${where}</div>${placeNote(p)}</div>
         ${isPlaced(p) && p.map === state.map ? labelPicker(p.id) : ""}
-        <div class="ad-actions">${p.edited ? '<button class="ad-btn" data-act="reset">Przywróć położenie</button>' : ""}
-        <button class="ad-btn" data-act="unsel">Gotowe</button></div>`;
+        <div class="ad-actions">${p.edited ? `<button class="ad-btn" data-act="reset">${p.kind === "custom" ? "Usuń punkt" : "Przywróć położenie"}</button>` : ""}
+        <button class="ad-btn" data-act="unsel">Gotowe</button></div>
+        ${p.kind === "custom" ? placeForm("edit", custom.find((c) => c.id === p.id)!) : ""}`;
     }
     const list = unplaced.length
       ? `<ul class="ad-list">${unplaced.map((x) => `<li><div class="ad-item" role="button" tabindex="0" data-pick="${x.id}"><div class="ad-row"><span class="ad-nm">${esc(x.name)}</span><span class="ad-tag">${MAP_NAMES[x.map]}</span></div></div></li>`).join("")}</ul>`
       : '<div class="ad-empty">wszystkie miejsca mają punkt</div>';
     const exportBox = state.exportOpen
-      ? `<textarea class="ad-export" readonly>${esc(JSON.stringify({ polozenia: overrides, napisy: labelOverrides }, null, 1))}</textarea>`
+      ? `<textarea class="ad-export" readonly>${esc(JSON.stringify({ polozenia: overrides, napisy: labelOverrides, wlasne: custom }, null, 1))}</textarea>`
       : "";
     panel.innerHTML = `${head}<div class="ad-scroll">
+      <div class="ad-sec"><h3>Własne miejsca<span class="n">${own.length}</span></h3>
+        ${own.length ? `<ul class="ad-list">${own.map((x) => `<li><div class="ad-item" role="button" tabindex="0" data-pick="${x.id}"><div class="ad-row"><span class="ad-nm">${esc(x.name)}</span><span class="ad-tag">${MAP_NAMES[x.map]}${isPlaced(x) ? "" : " · bez punktu"}</span></div></div></li>`).join("")}</ul>` : '<div class="ad-empty">jeszcze żadnych</div>'}
+        ${state.adding ? "" : '<div class="ad-actions tight"><button class="ad-btn" data-act="add">+ Dodaj miejsce</button></div>'}</div>
       <div class="ad-sec"><h3>Bez punktu<span class="n">${unplaced.length}</span></h3>${list}</div>
       <div class="ad-sec"><h3>Poprawione przez Ciebie<span class="n">${editedCount}</span></h3>
         <div class="ad-actions tight">
@@ -443,7 +500,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const sum = `${c.ship.length} ${plural(c.ship.length, "cel", "cele", "celów")} statkiem · ${c.carriage.length} ${plural(c.carriage.length, "cel", "cele", "celów")} dyliżansem`;
     panel.innerHTML = `<div class="ad-head"><div class="ad-kicker">${MAP_NAMES[p.map]}</div><h2 class="ad-name">${esc(p.name)}</h2>
       <div class="ad-sum">${sum}</div>${placeNote(p)}</div>
-      <div class="ad-scroll">${state.filters.ship ? section("ship", c.ship) : ""}${state.filters.carriage ? section("carriage", c.carriage) : ""}</div>${footer}`;
+      <div class="ad-scroll">${
+        p.kind === "custom" && !c.ship.length && !c.carriage.length
+          ? '<div class="ad-hint">Stąd nie ma statku ani dyliżansu. Połączenia pojawią się same, gdy nazwa miejsca będzie taka jak nazwa przystanku w grze.</div>'
+          : `${state.filters.ship ? section("ship", c.ship) : ""}${state.filters.carriage ? section("carriage", c.carriage) : ""}`
+      }</div>${footer}`;
   };
 
   // ---------- stan ----------
@@ -479,9 +540,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
 
   const select = (id: string | null, focus = false) => {
     state.sel = id;
+    if (id) state.adding = false;
     state.hl = null;
     const p = id ? byId.get(id) : undefined;
-    if (p && p.map !== state.map && (isPlaced(p) || !state.edit)) setMap(p.map);
+    // Także miejsce bez punktu: punkt stawia się na jego własnej mapie.
+    if (p && p.map !== state.map) setMap(p.map);
     if (focus && p && isPlaced(p)) {
       const fitS = fitScale(stageBox, MAP_BOX);
       if (view.scale > fitS * 1.05) {
@@ -497,6 +560,48 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     rebuildPlaces();
     renderCities();
     render();
+  };
+
+  /** Zapisuje własne miejsca i liczy wszystko od nowa (połączenia, poprawki, mapa). */
+  const saveCustom = (next: CustomPlace[], sel: string | null) => {
+    custom = next;
+    store.set(KEY_CUSTOM, custom);
+    rebuildDefs();
+    overrides = sanitizeOverrides(overrides, ids);
+    labelOverrides = sanitizeLabels(labelOverrides, ids);
+    store.set(KEY_POSITIONS, overrides);
+    store.set(KEY_LABELS, labelOverrides);
+    rebuildPlaces();
+    renderCities();
+    select(sel);
+  };
+
+  const submitForm = (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    const raw = { name: String(data.get("name") ?? ""), map: String(data.get("map") ?? state.map), note: String(data.get("note") ?? "") };
+    if (form.dataset.form === "add") {
+      const id = newCustomId(raw.name, ids);
+      const [c] = sanitizeCustom([{ id, ...raw }]);
+      if (!c) return;
+      state.adding = false;
+      saveCustom([...custom, c], c.id);
+    } else if (state.sel && isCustomId(state.sel)) {
+      const id = state.sel;
+      const [c] = sanitizeCustom([{ id, ...raw }]);
+      const old = custom.find((x) => x.id === id);
+      if (!c || !old) return;
+      // Punkt i napis leżały na starej mapie.
+      if (c.map !== old.map) {
+        const { [id]: _p, ...pos } = overrides;
+        const { [id]: _l, ...lab } = labelOverrides;
+        overrides = pos;
+        labelOverrides = lab;
+      }
+      saveCustom(
+        custom.map((x) => (x.id === id ? c : x)),
+        id,
+      );
+    }
   };
 
   const setLabel = (id: string, n: number) => {
@@ -538,6 +643,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     if (t.closest(".ad-edit")) {
       state.edit = !state.edit;
       state.exportOpen = false;
+      state.adding = false;
       render();
       return;
     }
@@ -550,7 +656,26 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const act = t.closest<HTMLElement>("[data-act]");
     if (act) {
       const a = act.dataset.act;
-      if (a === "reset" && state.sel) {
+      if (a === "add") {
+        state.adding = true;
+        state.sel = null;
+        render();
+        panel.querySelector<HTMLInputElement>('.ad-form input[name="name"]')?.focus();
+      } else if (a === "cancel-add") {
+        state.adding = false;
+        render();
+      } else if (a === "delete" && state.sel && isCustomId(state.sel)) {
+        if (act.dataset.confirm) {
+          const id = state.sel;
+          saveCustom(
+            custom.filter((x) => x.id !== id),
+            null,
+          );
+        } else {
+          act.dataset.confirm = "1";
+          act.textContent = "Na pewno usunąć?";
+        }
+      } else if (a === "reset" && state.sel) {
         const { [state.sel]: _, ...rest } = overrides;
         overrides = rest;
         saveOverrides();
@@ -560,8 +685,10 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
         render();
       } else if (a === "reset-all") {
         if (act.dataset.confirm) {
-          overrides = {};
-          labelOverrides = {};
+          // Punkty własnych miejsc zostają: to nie poprawki, tylko ich jedyne położenie.
+          const keepOwn = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([id]) => isCustomId(id)));
+          overrides = keepOwn(overrides);
+          labelOverrides = keepOwn(labelOverrides);
           store.set(KEY_LABELS, labelOverrides);
           saveOverrides();
         } else {
@@ -609,7 +736,21 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     renderPanel();
   });
 
+  on(root, "submit", (e) => {
+    e.preventDefault();
+    submitForm(e.target as HTMLFormElement);
+  });
+
   on(root, "keydown", (e) => {
+    // Pola formularza własnego miejsca: klawisze należą do pola.
+    const field = (e.target as HTMLElement).closest?.(".ad-form");
+    if (field) {
+      if (e.key === "Escape" && state.adding) {
+        state.adding = false;
+        render();
+      }
+      return;
+    }
     if (e.target === search) {
       if (e.key === "Escape") {
         search.value = "";

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import TRANSPORTS from "../src/data/transports.json";
 import { PLACES } from "../src/data/placesData";
 import { connectionsFrom, formatTime, routeEdges, type Transport } from "../src/connections";
-import { labelIndex } from "../src/places";
+import { labelIndex, normLabel, resolver } from "../src/places";
 
 const transports = TRANSPORTS as Transport[];
 const idx = labelIndex(PLACES);
-const resolve = (l: string) => idx.get(l.toLowerCase()) ?? null;
+const resolve = resolver(idx);
 const names = (ds: { placeId: string | null; label: string }[]) => ds.map((d) => d.placeId ?? d.label);
 
 // Przystanki, które nie są miejscem na mapie (karczmy i postoje po drodze, promy lokalne).

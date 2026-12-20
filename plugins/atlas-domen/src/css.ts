@@ -93,6 +93,8 @@ export const ATLAS_CSS = `
 .ad-city.approx .i { r: 1.5; }
 .ad-city.approx text { font: italic 500 14px "EB Garamond", Georgia, serif; }
 .ad-city.edited .o { stroke: #5a3d8a; stroke-dasharray: none; stroke-width: 2.2; }
+.ad-city.own .o { fill: var(--ad-paper); stroke: #2f5d3a; stroke-width: 2; stroke-dasharray: none; }
+.ad-city.own .i { fill: #2f5d3a; }
 .ad-city:hover .o { r: 8; }
 .ad-root.no-labels .ad-city:not(:hover):not(.sel):not(.dest) text { display: none; }
 .ad-root.has-sel:not(.is-edit) .ad-city:not(.sel):not(.dest) { opacity: .5; }
@@ -181,6 +183,23 @@ export const ATLAS_CSS = `
 .ad-foot .s i { width: 20px; border-top: 3px dashed #5fa3c4; }
 .ad-foot .c i { width: 20px; border-top: 3px solid #d0704f; }
 .ad-foot .a i { width: 11px; height: 11px; border: 2px dashed var(--popup-text-subtle); border-radius: 50%; }
+.ad-foot .w i { width: 11px; height: 11px; border: 2px solid #4f8a5c; border-radius: 50%; }
+
+/* formularz własnego miejsca */
+.ad-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 18px 4px; }
+.ad-form label { display: flex; flex-direction: column; gap: 3px; }
+.ad-form label > span { font: 600 11px/1.4 var(--ad-head-font); letter-spacing: .1em; text-transform: uppercase; color: var(--popup-text-subtle); }
+.ad-root .ad-form .ad-input { all: unset; box-sizing: border-box; width: 100%; padding: 5px 9px; border-radius: 4px;
+  border: 1px solid var(--ad-line); background: color-mix(in srgb, var(--popup-bg) 70%, black);
+  font: 15px/1.3 var(--ad-body-font); color: var(--popup-text); }
+.ad-root .ad-form textarea.ad-input { resize: vertical; min-height: 54px; white-space: pre-wrap; }
+.ad-root .ad-form select.ad-input { appearance: auto; cursor: pointer; }
+.ad-root .ad-form select.ad-input option { background: #1a1714; color: #cdbfa3; }
+/* klient rysuje ramkę i cień polom po kliknięciu; tu wystarczy złota obwódka */
+.ad-root .ad-form .ad-input:is(:focus, :focus-visible) { outline: none; box-shadow: none; border-color: var(--popup-accent);
+  background: color-mix(in srgb, var(--popup-bg) 70%, black); }
+.ad-form-hint { margin-top: -4px; font: italic 13px/1.3 var(--ad-body-font); color: var(--popup-text-dim); }
+.ad-own-note { white-space: pre-wrap; font-style: normal; }
 .ad-export { display: block; margin: 8px 18px 0; width: calc(100% - 36px); height: 120px; resize: vertical;
   font: 11px/1.3 var(--output-font-family, monospace); color: var(--popup-text);
   background: color-mix(in srgb, var(--popup-bg) 70%, black); border: 1px solid var(--ad-line-soft); border-radius: 4px; }

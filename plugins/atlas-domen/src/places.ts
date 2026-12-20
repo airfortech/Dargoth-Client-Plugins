@@ -1,7 +1,8 @@
 import type { LabelPos } from "./labels";
 
 export type MapId = "ishtar" | "stary";
-export type PlaceKind = "known" | "printed" | "approx" | "unplaced";
+/** custom = miejsce dodane przez gracza w trybie edycji. */
+export type PlaceKind = "known" | "printed" | "approx" | "unplaced" | "custom";
 
 export const MAP_W = 1920;
 export const MAP_H = 1165;
@@ -66,11 +67,28 @@ export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
-/** Indeks: nazwa przystanku (bez wielkości liter) -> id miejsca. */
+/**
+ * Nazwa do porównań z przystankami z gry: bez polskich znaków, wielkości liter,
+ * cudzysłowów i znaków przestankowych („Przełęcz” = "Przelecz",
+ * „Pod piegowatą elfką” = "'Pod piegowata elfka'").
+ */
+export function normLabel(s: string): string {
+  return fold(s).replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * Indeks: nazwa przystanku -> id miejsca. Przy tej samej nazwie wygrywa
+ * miejsce podane później (własne miejsca podaje się przed wbudowanymi).
+ */
 export function labelIndex(defs: PlaceDef[]): Map<string, string> {
   const idx = new Map<string, string>();
-  for (const d of defs) for (const l of d.labels) idx.set(l.toLowerCase(), d.id);
+  for (const d of defs) for (const l of d.labels) idx.set(normLabel(l), d.id);
   return idx;
+}
+
+/** Zamienia nazwę przystanku z gry na id miejsca (albo null). */
+export function resolver(idx: Map<string, string>): (label: string) => string | null {
+  return (label) => idx.get(normLabel(label)) ?? null;
 }
 
 /** Usuwa polskie znaki i wielkość liter, do wyszukiwania. */

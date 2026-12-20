@@ -45,6 +45,7 @@ Zmiany działają od razu i są zapisywane w tej przeglądarce.
 | pełny punkt | punkt z dawnego skryptu Mudleta albo ikona miasta wydrukowana na grafice |
 | kropkowany punkt, nazwa kursywą | położenie przybliżone (z czasów przejazdu albo z mapy gry) |
 | fioletowa obwódka | położenie ustawione przez Ciebie |
+| zielona obwódka | własne miejsce |
 
 **Tryb edycji** (przycisk Edycja): przeciągnij punkt w nowe miejsce albo wybierz
 miasto i kliknij mapę. Miejsca bez punktu (Mekan, Baccala, Wyspa Miłości,
@@ -52,6 +53,16 @@ Bretonia) są na liście w panelu. „Przywróć położenie” cofa zmianę jed
 „Pokaż JSON” daje wszystkie zmiany do skopiowania (np. żeby wpisać je na stałe
 do pluginu). Zmiany zapisują się w tej przeglądarce; telefon i drugi komputer
 mają własne.
+
+**Własne miejsca** (tryb edycji → Własne miejsca → „+ Dodaj miejsce”): dowolne
+miejsce z gry, z nazwą, mapą i notatką. Punkt na mapie stawiasz po dodaniu
+(kliknięcie mapy) albo wcale; miejsce bez punktu i tak jest w wyszukiwarce.
+Gdy nazwa jest taka jak przystanek statku albo dyliżansu w danych klienta
+(polskie znaki i cudzysłowy nie mają znaczenia), miejsce dostaje połączenia,
+np. „Przełęcz” łączy się dyliżansem z Rivią i Scalą. Przy tej samej nazwie co
+miasto wbudowane połączenia zostają przy mieście wbudowanym. Wybierz własne
+miejsce w edycji, żeby zmienić nazwę, mapę, notatkę albo je usunąć.
+„Przywróć wszystkie” nie rusza punktów własnych miejsc.
 
 **Napisy miast** układają się same: każdy napis bierze jedno z 8 miejsc wokół
 kropki tak, żeby jak najmniej nachodził na inne napisy i kropki. Układ liczy

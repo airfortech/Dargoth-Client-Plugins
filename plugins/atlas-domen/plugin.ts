@@ -10,7 +10,7 @@ import type { Transport } from "./src/connections";
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";

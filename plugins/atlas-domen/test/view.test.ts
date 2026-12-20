@@ -122,6 +122,70 @@ describe("okno atlasu", () => {
     expect(pin()).toBe("scale(1.5)");
   });
 
+  it("tryb edycji: przerywana ramka w siatce idzie za automatem po przeliczeniu napisów", () => {
+    make();
+    search("bodrog");
+    qa(".ad-item[data-go]").find((n) => n.dataset.go === "bodrog")!.click();
+    q(".ad-edit").click();
+    const city = q('.ad-city[data-id="bodrog"]');
+    const auto = () => q(".ad-lp.is-auto")?.dataset.label;
+    expect(auto()).toBe(city.dataset.lpos);
+    // Stary stan siatki (jak po przybliżeniu): przeliczenie napisów go poprawia.
+    q(".ad-lp.is-auto").classList.remove("is-auto");
+    q('.ad-lp[data-label="2"]').classList.add("is-auto");
+    view.setDisplay({ size: 100, growth: 40 });
+    expect(auto()).toBe(city.dataset.lpos);
+  });
+
+  it("tryb edycji: miejsce bez punktu z drugiej mapy stawia się na swojej mapie", () => {
+    make({ mapa: "ishtar" });
+    q(".ad-edit").click();
+    q('[data-pick="bretonia"]').click();
+    expect(store.data.mapa).toBe("stary");
+    const stage = q(".ad-stage");
+    const ev = (type: string) => new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", button: 0, clientX: 300, clientY: 400 });
+    stage.dispatchEvent(ev("pointerdown"));
+    stage.dispatchEvent(ev("pointerup"));
+    expect(store.data.polozenia).toMatchObject({ bretonia: { map: "stary" } });
+    expect(q('.ad-city[data-id="bretonia"]')).not.toBeNull();
+  });
+
+  it("własne miejsce: dodanie, punkt na mapie, połączenia po nazwie, zmiana i usunięcie", () => {
+    make({ mapa: "ishtar" });
+    q(".ad-edit").click();
+    q('[data-act="add"]').click();
+    const form = q('.ad-form[data-form="add"]') as HTMLFormElement;
+    (form.querySelector('[name="name"]') as HTMLInputElement).value = "Przełęcz";
+    (form.querySelector('[name="note"]') as HTMLTextAreaElement).value = "Strome podejście";
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(store.data.wlasne).toEqual([{ id: "w-przelecz", name: "Przełęcz", map: "ishtar", note: "Strome podejście" }]);
+    expect(q(".ad-name").textContent).toBe("Przełęcz");
+    expect(q('.ad-city[data-id="w-przelecz"]')).toBeNull(); // jeszcze bez punktu
+    // Punkt: kliknięcie mapy.
+    const stage = q(".ad-stage");
+    const ev = (type: string) => new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", button: 0, clientX: 950, clientY: 760 });
+    stage.dispatchEvent(ev("pointerdown"));
+    stage.dispatchEvent(ev("pointerup"));
+    expect(q('.ad-city[data-id="w-przelecz"]').getAttribute("class")).toContain("own");
+    // Poza edycją: połączenia z trasy dyliżansu i notatka.
+    q(".ad-edit").click();
+    search("przel");
+    qa(".ad-item[data-go]").find((n) => n.dataset.go === "w-przelecz")!.click();
+    expect(qa(".ad-sec.carriage .ad-item").map((n) => n.dataset.go)).toContain("rivia");
+    expect(q(".ad-own-note").textContent).toBe("Strome podejście");
+    // Zmiana nazwy i usunięcie.
+    q(".ad-edit").click();
+    const edit = q('.ad-form[data-form="edit"]') as HTMLFormElement;
+    (edit.querySelector('[name="name"]') as HTMLInputElement).value = "Przełęcz pod Rivią";
+    edit.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect((store.data.wlasne as { name: string }[])[0].name).toBe("Przełęcz pod Rivią");
+    q('[data-act="delete"]').click();
+    q('[data-act="delete"]').click();
+    expect(store.data.wlasne).toEqual([]);
+    expect(store.data.polozenia).toEqual({});
+    expect(q('.ad-city[data-id="w-przelecz"]')).toBeNull();
+  });
+
   it("tryb edycji: przywraca poprawione położenie", () => {
     make({ polozenia: { anchor: { map: "ishtar", x: 700, y: 600 } } });
     expect(q('.ad-city[data-id="anchor"]').getAttribute("transform")).toBe("translate(700,600)");
