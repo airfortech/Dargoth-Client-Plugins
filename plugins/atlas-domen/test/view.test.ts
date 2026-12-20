@@ -59,7 +59,7 @@ describe("okno atlasu", () => {
     expect(q(".ad-name").textContent).toBe("Wyzima");
     const dests = qa(".ad-sec.carriage .ad-item").map((n) => n.dataset.go);
     expect(dests).toEqual(["anchor", "bialy-most", "piana", "oxenfurt"]);
-    expect(qa(".ad-route.carriage:not(.halo)").length).toBe(4);
+    expect(qa(".ad-route.carriage").length).toBe(4);
     expect(q('.ad-city[data-id="oxenfurt"]').getAttribute("class")).toContain("dest");
   });
 
@@ -93,8 +93,8 @@ describe("okno atlasu", () => {
     const daevon = qa(".ad-sec.ship .ad-item").find((n) => n.dataset.go === "daevon")!;
     daevon.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
     // Novigrad - Blaviken i Blaviken - Daevon, bez łuku Novigrad - Daevon.
-    expect(qa(".ad-route.ship.hl:not(.halo)").length).toBe(2);
-    expect(qa(".ad-route.ship.fade:not(.halo)").length).toBeGreaterThan(0);
+    expect(qa(".ad-route.ship.hl").length).toBe(2);
+    expect(qa(".ad-route.ship.fade").length).toBeGreaterThan(0);
   });
 
   it("tryb edycji: położenie napisu z siatki i z klawiatury, 5 wraca do automatu", () => {

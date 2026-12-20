@@ -114,12 +114,12 @@ export const ATLAS_CSS = `
 /* trasy: mapę powiększa CSS transform, więc grubość linii dzielimy przez skalę
    (--ad-k = 1 / skala, ustawia widok); vector-effect tu nie działa. */
 .ad-route { fill: none; stroke-linecap: round; pointer-events: none; }
-.ad-route.halo { stroke: var(--ad-paper); stroke-width: calc(6px * var(--ad-k, 1)); opacity: .75; }
 .ad-route.ship { stroke: var(--ad-ship); stroke-width: calc(2.6px * var(--ad-k, 1));
   stroke-dasharray: calc(9px * var(--ad-k, 1)) calc(6px * var(--ad-k, 1)); animation: ad-flow 1.2s linear infinite; }
 .ad-route.carriage { stroke: var(--ad-cart); stroke-width: calc(3px * var(--ad-k, 1)); }
-.ad-route.hl { stroke-width: calc(4.5px * var(--ad-k, 1)); }
-.ad-route.halo.hl { stroke-width: calc(8px * var(--ad-k, 1)); }
+/* podświetlenie po najechaniu na cel: trochę grubsza linia, bez dodatkowej obwódki */
+.ad-route.ship.hl { stroke-width: calc(3.4px * var(--ad-k, 1)); }
+.ad-route.carriage.hl { stroke-width: calc(3.8px * var(--ad-k, 1)); }
 .ad-route.fade { opacity: .22; }
 @keyframes ad-flow { to { stroke-dashoffset: calc(-15px * var(--ad-k, 1)); } }
 

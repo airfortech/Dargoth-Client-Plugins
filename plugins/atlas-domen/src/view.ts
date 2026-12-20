@@ -338,7 +338,6 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
       if (!a || !b || !isPlaced(a) || !isPlaced(b) || a.map !== state.map || b.map !== state.map) continue;
       const path = arcPath(a, b, e.kind, a.id, b.id);
       const hl = lit ? (lit.has(edgeKey(e.kind, e.a, e.b)) ? " hl" : " fade") : "";
-      svgEl("path", { d: path, class: `ad-route halo ${e.kind}${hl}` }, gRoutes);
       svgEl("path", { d: path, class: `ad-route ${e.kind}${hl}` }, gRoutes);
       for (const id of [e.a, e.b]) if (id !== state.sel) cityNode(id)?.classList.add("dest", e.kind);
     }
