@@ -476,6 +476,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const id = resolve(label);
     return id ? byId.get(id)!.name : label;
   };
+  /** Przystanek: miasto, a gdy przystanek w grze nazywa się inaczej (zajazd obok), też jego nazwa. */
+  const stopName = (label: string) => {
+    const name = placeName(label);
+    return normLabel(name) === normLabel(label) ? name : `${name} (${label})`;
+  };
 
   const footer = `<div class="ad-foot"><span class="s"><i></i>statek</span><span class="c"><i></i>dyliżans</span><span class="a"><i></i>położenie przybliżone</span><span class="w"><i></i>własne miejsce</span></div>`;
 
@@ -492,9 +497,10 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     const best = d.legs.reduce<number | null>((m, l) => (l.seconds !== null && (m === null || l.seconds < m) ? l.seconds : m), null);
     const subs = d.legs
       .map((l) => {
-        const via = l.via.length ? ` · przez ${l.via.map(placeName).join(", ")}` : "";
+        const via = l.via.length ? ` · przez ${l.via.map(stopName).join(", ")}` : "";
         const time = d.legs.length > 1 && l.seconds !== null ? ` (${formatTime(l.seconds)})` : "";
-        return `<div class="ad-sub">${esc(l.transport)}${time}${esc(via)}</div>`;
+        const at = to && normLabel(l.stop) !== normLabel(to.name) ? ` · przystanek: ${l.stop}` : "";
+        return `<div class="ad-sub">${esc(l.transport)}${time}${esc(at)}${esc(via)}</div>`;
       })
       .join("");
     const name = to ? to.name : d.label;

@@ -27,6 +27,8 @@ export interface Leg {
   path: string[];
   /** Który to przystanek tej linii, licząc od startu (1 = następny). */
   stops: number;
+  /** Nazwa przystanku celu z gry (bywa inna niż nazwa miasta, np. zajazd obok). */
+  stop: string;
 }
 
 export interface Destination {
@@ -76,7 +78,7 @@ export function connectionsFrom(
         const prev = d.legs.find((l) => l.transport === t.name);
         const id = ids[j];
         const legPath = id && path[path.length - 1] !== id ? [...path, id] : [...path];
-        const leg: Leg = { transport: t.name, kind: t.kind, seconds, via: [...via], path: legPath, stops: k };
+        const leg: Leg = { transport: t.name, kind: t.kind, seconds, via: [...via], path: legPath, stops: k, stop: stop.label };
         if (!prev) d.legs.push(leg);
         else if (shorter(leg, prev)) Object.assign(prev, leg);
         if (ids[j] !== ids[i]) via.push(stop.label);

@@ -53,7 +53,7 @@ export const PLACES: PlaceDef[] = [
   { id: "athel-loren", name: "Athel Loren", map: "stary", x: 444, y: 609, kind: "known", labels: ["Athel Loren"] },
   { id: "kreutzhofen", name: "Kreutzhofen", map: "stary", x: 642, y: 696, kind: "known", labels: ["Kreutzhofen"] },
   { id: "jouinard", name: "Jouinard", map: "stary", x: 271, y: 344, kind: "known", labels: ["Jouinard"] },
-  { id: "ubersreik", name: "Ubersreik", map: "stary", x: 406, y: 334, kind: "known", labels: ["Ubersreik"] },
+  { id: "ubersreik", name: "Ubersreik", map: "stary", x: 406, y: 334, kind: "known", labels: ["Ubersreik", "Zajazd 'Pod Srebrnym Grotem'"] }, // zajazd 1–2 lokacje od miasta
   { id: "bogenhafen", name: "Bogenhafen", map: "stary", x: 387, y: 235, kind: "known", labels: ["Bogenhafen"] },
   { id: "nuln", name: "Nuln", map: "stary", x: 559, y: 409, kind: "known", labels: ["Nuln"] },
   { id: "blekitna-wstega", name: "Błękitna Wstęga", map: "stary", x: 924, y: 455, kind: "known", labels: ["Blekitna Wstega", "Przystan na Blekitnej Wstedze"] },

@@ -12,7 +12,6 @@ const names = (ds: { placeId: string | null; label: string }[]) => ds.map((d) =>
 // Przystanki, które nie są miejscem na mapie (karczmy i postoje po drodze, promy lokalne).
 const UNRESOLVED = new Set([
   "'Pod piegowata elfka'",
-  "Zajazd 'Pod Srebrnym Grotem'",
   "Karczma 'Czarny Kon'",
   "Podzamcze twierdzy Sigmarytow",
   "Przelecz",
@@ -135,6 +134,14 @@ describe("odcinki tras", () => {
 
   it("postój spoza mapy łączy sąsiadów: Salignac - Kreutzhofen przez karczmę", () => {
     expect(pairs("salignac", "carriage", "Salignac - Nuln")).toEqual(["salignac-kreutzhofen", "kreutzhofen-nuln"]);
+  });
+
+  it("zajazd 'Pod Srebrnym Grotem' to przystanek Ubersreik: linia Bogenhafen–Ubersreik–Nuln, nazwa przystanku zostaje", () => {
+    expect(pairs("bogenhafen", "carriage", "Jouinard - Nuln")).toEqual(["bogenhafen-ubersreik", "ubersreik-nuln", "bogenhafen-jouinard"]);
+    const c = connectionsFrom("bogenhafen", transports, resolve);
+    const uber = c.carriage.find((d) => d.placeId === "ubersreik")!;
+    expect(uber.legs[0].stop).toBe("Zajazd 'Pod Srebrnym Grotem'");
+    expect(c.carriage.find((d) => d.placeId === "nuln")!.legs[0].path).toEqual(["bogenhafen", "ubersreik", "nuln"]);
   });
 
   it("odcinek jest jeden, nawet gdy dwa kursy go dzielą", () => {

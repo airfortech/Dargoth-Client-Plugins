@@ -4,6 +4,8 @@ export const ATLAS_CSS = `
 .ad-root {
   --ad-ship: #1d5a78; --ad-cart: #8a2f17; --ad-ink: #24180c; --ad-paper: #efe0bd; --ad-sel: #b8352a;
   --ad-ship-ui: #6fb0d0; --ad-cart-ui: #d98466;
+  /* linie tras: jaśniejsze i nasycone, żeby odcinały się od mapy */
+  --ad-ship-line: #0a66a2; --ad-cart-line: #9c230a;
   --ad-head-font: "Cinzel", Georgia, serif; --ad-body-font: "EB Garamond", Georgia, serif;
   --ad-line: color-mix(in srgb, var(--popup-accent) 40%, transparent);
   --ad-line-soft: color-mix(in srgb, var(--popup-accent) 22%, transparent);
@@ -55,7 +57,7 @@ export const ATLAS_CSS = `
 .ad-chip svg { width: 15px; height: 15px; }
 .ad-chip i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; }
 .ad-chip[data-f="ship"] i { border-color: #5fa3c4; border-top-style: dashed; }
-.ad-chip[data-f="carriage"] i { border-color: #d0704f; }
+.ad-chip[data-f="carriage"] i { border: 0; height: 2px; background: repeating-linear-gradient(90deg, #d0704f 0 3px, transparent 3px 5px); }
 .ad-toggle[aria-pressed="false"] { opacity: .45; }
 .ad-toggle[aria-pressed="false"] i { border-color: currentColor; }
 .ad-edit[aria-pressed="true"] { color: var(--ad-on-accent); background: var(--popup-accent); border-color: var(--popup-accent); }
@@ -116,9 +118,13 @@ export const ATLAS_CSS = `
 /* trasy: mapę powiększa CSS transform, więc grubość linii dzielimy przez skalę
    (--ad-k = 1 / skala, ustawia widok); vector-effect tu nie działa. */
 .ad-route { fill: none; stroke-linecap: round; pointer-events: none; }
-.ad-route.ship { stroke: var(--ad-ship); stroke-width: calc(2.6px * var(--ad-k, 1));
+/* Jasna poświata pod liniami: widać je i na ciemnych lasach, i na jasnym papierze. */
+.ad-routes { filter: drop-shadow(0 0 calc(1.6px * var(--ad-k, 1)) rgba(255, 246, 222, .95)); }
+.ad-route.ship { stroke: var(--ad-ship-line); stroke-width: calc(2.6px * var(--ad-k, 1));
   stroke-dasharray: calc(9px * var(--ad-k, 1)) calc(6px * var(--ad-k, 1)); animation: ad-flow 1.2s linear infinite; }
-.ad-route.carriage { stroke: var(--ad-cart); stroke-width: calc(3px * var(--ad-k, 1)); }
+/* dyliżanse: krótsze kreski, płyną z tą samą prędkością co statki (9 px w 0,72 s = 15 px w 1,2 s) */
+.ad-route.carriage { stroke: var(--ad-cart-line); stroke-width: calc(3px * var(--ad-k, 1));
+  stroke-dasharray: calc(5px * var(--ad-k, 1)) calc(4px * var(--ad-k, 1)); animation: ad-flow-cart .72s linear infinite; }
 /* podświetlenie po najechaniu na cel: trochę grubsza linia, bez dodatkowej obwódki */
 .ad-route.ship.hl { stroke-width: calc(3.4px * var(--ad-k, 1)); }
 .ad-route.carriage.hl { stroke-width: calc(3.8px * var(--ad-k, 1)); }
@@ -178,6 +184,7 @@ export const ATLAS_CSS = `
 .ad-root .ad-x { all: unset; cursor: pointer; padding: 0 4px 0 10px; font-size: 16px; line-height: 1; color: var(--popup-text-subtle); }
 .ad-root .ad-x:hover { color: #c0594a; }
 @keyframes ad-flow { to { stroke-dashoffset: calc(-15px * var(--ad-k, 1)); } }
+@keyframes ad-flow-cart { to { stroke-dashoffset: calc(-9px * var(--ad-k, 1)); } }
 
 /* panel */
 .ad-panel { border-left: 1px solid color-mix(in srgb, var(--popup-accent) 45%, transparent);
@@ -279,7 +286,7 @@ export const ATLAS_CSS = `
 .ad-foot span { display: flex; align-items: center; gap: 6px; }
 .ad-foot i { display: inline-block; }
 .ad-foot .s i { width: 20px; border-top: 3px dashed #5fa3c4; }
-.ad-foot .c i { width: 20px; border-top: 3px solid #d0704f; }
+.ad-foot .c i { width: 20px; height: 3px; background: repeating-linear-gradient(90deg, #d0704f 0 4px, transparent 4px 7px); }
 .ad-foot .a i { width: 11px; height: 11px; border: 2px dashed var(--popup-text-subtle); border-radius: 50%; }
 .ad-foot .w i { width: 11px; height: 11px; border: 2px solid #4f8a5c; border-radius: 50%; }
 
