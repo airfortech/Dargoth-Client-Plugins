@@ -20,6 +20,8 @@ export interface SettingsStore {
   /** Przyciski okien schowane pod jednym przyciskiem ⋯. */
   getModalTools(): ModalTools;
   setModalTools(next: ModalTools): void;
+  getKeepClose(): boolean;
+  setKeepClose(next: boolean): void;
   getFold(): FoldMode;
   setFold(next: FoldMode): void;
 }
@@ -68,6 +70,12 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
 
   function WindowsSection() {
     const [fold, setFold] = useState<FoldMode>(store.getFold());
+    const [keepClose, setKeepClose] = useState<boolean>(store.getKeepClose());
+    const changeLook = (value: string) => {
+      const next = value === "close";
+      setKeepClose(next);
+      store.setKeepClose(next);
+    };
     const change = (value: string) => {
       const next = sanitizeFold(value);
       setFold(next);
@@ -87,6 +95,16 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
           Select,
           { value: fold, onChange: (e: { target: { value: string } }) => change(e.target.value) },
           ...FOLD_MODES.map((m) => h("option", { key: m.value, value: m.value }, m.label)),
+        ),
+      ),
+      h(
+        FormField,
+        { label: "Wygląd zawiniętego toolbara", hint: "Co zostaje w nagłówku, gdy przyciski są zawinięte. Okna bez zamykania mają tylko ⋯." },
+        h(
+          Select,
+          { value: keepClose ? "close" : "more", onChange: (e: { target: { value: string } }) => changeLook(e.target.value) },
+          h("option", { value: "more" }, "Tylko ⋯"),
+          h("option", { value: "close" }, "⋯ i przycisk zamknięcia"),
         ),
       ),
     );

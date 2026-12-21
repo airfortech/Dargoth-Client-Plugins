@@ -11,10 +11,11 @@ import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
 
 export const stableId = "ui-plus";
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 const STYLE_ID = "ui-plus-style";
 const MENU_STYLE_ID = "ui-plus-window-menu";
 const FOLD_KEY = "okna";
+const KEEP_CLOSE_KEY = "oknaZamknij";
 const COLLAPSE_STYLE_ID = "ui-plus-modal-collapse";
 const COLLAPSE_KEY = "duzeOkna";
 const FADE_KEY = "przezroczystosc";
@@ -38,11 +39,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   let collapsed: Collapsed = sanitizeCollapsed(api.storage.global.get(COLLAPSED_KEY, {}), settings);
   let always: AlwaysChips = sanitizeAlways(api.storage.global.get(CHIPS_KEY, []));
   let fold: FoldMode = sanitizeFold(api.storage.global.get<unknown>(FOLD_KEY, "off"));
+  let keepClose = api.storage.global.get<unknown>(KEEP_CLOSE_KEY, false) === true;
   let appliedCss = "";
 
   const applyFold = () => {
     if (fold !== "off") {
-      installStyle(host(), MENU_STYLE_ID, windowMenuCss(fold));
+      installStyle(host(), MENU_STYLE_ID, windowMenuCss(fold, keepClose));
       stopWindowMenu ??= startWindowMenu(document);
     } else {
       stopWindowMenu?.();
@@ -146,6 +148,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           api.storage.global.set(COLLAPSE_KEY, collapse);
           api.storage.global.set(FADE_KEY, { enabled: fade, opacity: fadeOpacity });
           applyModalTools();
+        },
+        getKeepClose: () => keepClose,
+        setKeepClose: (next) => {
+          keepClose = next;
+          api.storage.global.set(KEEP_CLOSE_KEY, next);
+          applyFold();
         },
         getFold: () => fold,
         setFold: (next) => {

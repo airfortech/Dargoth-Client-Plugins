@@ -3,7 +3,7 @@
 Opcjonalne poprawki interfejsu klienta. Domyślnie plugin **niczego nie
 zmienia** (okno **UI+** w menu Wtyczki).
 
-## Co robi (0.6.0)
+## Co robi (0.7.0)
 
 ### Separator przewijania
 
@@ -43,6 +43,10 @@ kliknięciu poza nim, po Escape i po użyciu przycisku. Tryby:
   ułożył w dwóch rzędach (klasa `managed-panel__header--stacked`); w szerokim
   oknie przyciski są na swoim miejscu,
 - **Zawsze**.
+
+Osobno wybierasz wygląd zawiniętego toolbara, więc w sumie są trzy wersje:
+pełny („Bez zawijania”), **tylko ⋯** (domyślnie) albo **⋯ i przycisk
+zamknięcia** po prawej (wtedy × nie powtarza się w rozwiniętym pasku).
 
 Działa w każdym motywie (kolory ze zmiennych klienta, osobna reguła tła dla
 Kuźni). Plugin Forge+ ma tę samą opcję tylko dla Kuźni: gdy jest włączona

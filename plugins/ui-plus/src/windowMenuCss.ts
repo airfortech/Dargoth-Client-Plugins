@@ -9,20 +9,42 @@
  * (klasa `managed-panel__header--stacked`: tytuł i przyciski nad własnymi
  * przyciskami okna). Klient mierzy to bez tej klasy, więc zwinięte przyciski
  * nie zaburzają pomiaru.
+ *
+ * `keepClose`: obok ⋯ zostaje po prawej przycisk zamknięcia (kopia z windowMenu.ts),
+ * a w rozwiniętym pasku nie ma go drugi raz.
  */
 export type FoldCssMode = "narrow" | "always";
 
 const STACKED = ".managed-panel__header--stacked";
 
-export function windowMenuCss(mode: FoldCssMode): string {
+export function windowMenuCss(mode: FoldCssMode, keepClose = false): string {
   const only = mode === "narrow" ? STACKED : "";
   // `:not(#ui-plus)` dodaje selektor z id: wygrywa z regułami innych pluginów i
   // motywów, także tych dla wąskiego nagłówka (np. `.theme-forged ... --stacked
   // .managed-panel__window-buttons`, 5 klas), bez `!important`.
   const H = `body .managed-panel .managed-panel__header:has(> .ui-more)${only}:not(#ui-plus)`;
   const OPEN = ':has(> .ui-more[aria-expanded="true"])';
+  const close = keepClose
+    ? `${H} > .ui-close {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin-left: 2px;
+}
+body .managed-panel .managed-panel__header:has(> .ui-more)${STACKED}:not(#ui-plus) > .ui-close {
+  grid-area: buttons;
+  justify-self: end;
+  align-self: center;
+}
+body .managed-panel .managed-panel__header:has(> .ui-close)${STACKED}:not(#ui-plus) > .ui-more {
+  margin-right: calc(var(--panel-btn-size, 20px) + 4px);
+}
+${H} .managed-panel__window-buttons > .panel-button--close {
+  display: none;
+}
+`
+    : "";
   return `
-.ui-more { display: none; }
+.ui-more, .ui-close { display: none; }
 ${H} { position: relative; }
 ${H} > .ui-more {
   display: inline-flex;
@@ -62,5 +84,5 @@ body.theme-forged .managed-panel .managed-panel__header:has(> .ui-more[aria-expa
   background: var(--iron, #1c1a17);
   border-color: var(--bronze-dim, #6b5a3a);
 }
-`;
+${close}`;
 }

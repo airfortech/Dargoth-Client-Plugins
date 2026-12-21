@@ -12,6 +12,9 @@
 const HEADER = ".managed-panel__header";
 const BUTTONS = ".managed-panel__window-buttons";
 const TOGGLE_CLASS = "ui-more";
+/** Kopia przycisku zamknięcia obok ⋯ (widoczna tylko w wariancie „⋯ i ×”, zob. CSS). */
+const CLOSE_CLASS = "ui-close";
+const REAL_CLOSE = `${BUTTONS} > .panel-button--close`;
 
 const ELLIPSIS =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">' +
@@ -36,9 +39,14 @@ function enhance(header: Element, doc: Document): void {
   const own = header.querySelector(`:scope > .${TOGGLE_CLASS}`);
   if (forgeOwns(header, doc)) {
     own?.remove();
+    header.querySelector(`:scope > .${CLOSE_CLASS}`)?.remove();
     return;
   }
-  if (own) return;
+  if (!own) addToggle(header, doc);
+  syncClose(header, doc);
+}
+
+function addToggle(header: Element, doc: Document): void {
   const toggle = doc.createElement("button");
   toggle.type = "button";
   toggle.className = `panel-button panel-button--more ${TOGGLE_CLASS}`;
@@ -47,6 +55,26 @@ function enhance(header: Element, doc: Document): void {
   toggle.setAttribute("aria-expanded", "false");
   toggle.innerHTML = ELLIPSIS;
   header.appendChild(toggle);
+}
+
+/**
+ * Własny przycisk × za ⋯, który klika prawdziwy (ten zostaje w zwiniętym
+ * pasku). Kopia, bo prawdziwy leży w kontenerze klienta i nie da się go
+ * przestawić za ⋯ samym CSS. Okno bez zamykania nie dostaje ×.
+ */
+function syncClose(header: Element, doc: Document): void {
+  const own = header.querySelector(`:scope > .${CLOSE_CLASS}`);
+  const real = header.querySelector(REAL_CLOSE);
+  if (!real) {
+    own?.remove();
+    return;
+  }
+  if (own) return;
+  const button = doc.createElement("button");
+  button.type = "button";
+  button.className = `panel-button panel-button--close ${CLOSE_CLASS}`;
+  button.title = real.getAttribute("title") ?? "Zamknij";
+  header.appendChild(button);
 }
 
 const toggleOf = (header: Element) => header.querySelector(`:scope > .${TOGGLE_CLASS}`);
@@ -94,6 +122,11 @@ export function startWindowMenu(doc: Document): () => void {
       setOpen(header, open);
       return;
     }
+    const close = target.closest(`.${CLOSE_CLASS}`);
+    if (close) {
+      close.parentElement?.querySelector<HTMLElement>(REAL_CLOSE)?.click();
+      return;
+    }
     const header = headerOf(target);
     const insideButtons = header && target.closest(BUTTONS);
     if (insideButtons && target.closest("button") && !target.closest(".panel-button--settings, .popup-menu__toggle")) {
@@ -115,6 +148,6 @@ export function startWindowMenu(doc: Document): () => void {
     themeObserver.disconnect();
     doc.removeEventListener("click", onClick, true);
     doc.removeEventListener("keydown", onKey);
-    doc.querySelectorAll(`.${TOGGLE_CLASS}`).forEach((el) => el.remove());
+    doc.querySelectorAll(`.${TOGGLE_CLASS}, .${CLOSE_CLASS}`).forEach((el) => el.remove());
   };
 }

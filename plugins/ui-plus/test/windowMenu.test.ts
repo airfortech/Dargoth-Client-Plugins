@@ -136,3 +136,34 @@ describe("odporność na klienta", () => {
     expect(toggle()).not.toBeNull();
   });
 });
+
+describe("przycisk × obok ⋯", () => {
+  const proxy = () => document.querySelector<HTMLButtonElement>("#h > .ui-close");
+
+  it("jest za ⋯, raz, tylko w oknie z zamykaniem", async () => {
+    expect(proxy()).not.toBeNull();
+    expect(toggle()!.nextElementSibling).toBe(proxy());
+    $("h").append(document.createElement("span"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelectorAll(".ui-close")).toHaveLength(1);
+  });
+
+  it("klika prawdziwy przycisk zamknięcia", () => {
+    let clicks = 0;
+    $("close").addEventListener("click", () => clicks++);
+    proxy()!.click();
+    expect(clicks).toBe(1);
+  });
+
+  it("znika, gdy okno przestaje mieć zamykanie", async () => {
+    $("close").remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(proxy()).toBeNull();
+  });
+
+  it("sprząta po wyłączeniu", () => {
+    stop();
+    expect(document.querySelector(".ui-close")).toBeNull();
+    stop = startWindowMenu(document);
+  });
+});

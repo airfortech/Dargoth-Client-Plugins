@@ -42,6 +42,30 @@ describe("tryb zawijania", () => {
     expect(hides(css)).toContain(stacked);
     for (const r of rulesOf(css).filter((x) => x.includes("aria-expanded") || x.includes("window-buttons"))) expect(r).toContain(stacked);
     // ⋯ jest poza wąskim oknem niewidoczny
-    expect(rulesOf(css).find((r) => /^\.ui-more\s*\{/.test(r))).toMatch(/display:\s*none/);
+    expect(rulesOf(css).find((r) => /^\.ui-more, \.ui-close\s*\{/.test(r))).toMatch(/display:\s*none/);
+  });
+});
+
+describe("wariant „⋯ i ×”", () => {
+  const own = (css: string) => rulesOf(css).filter((r) => r.includes(".ui-close"));
+
+  it("bez niego × jest niewidoczny, a prawdziwy zostaje w pasku", () => {
+    const css = windowMenuCss("always");
+    expect(own(css)).toHaveLength(1);
+    expect(own(css)[0]).toMatch(/display:\s*none/);
+    expect(css).not.toContain(".panel-button--close");
+  });
+
+  it("pokazuje × i chowa drugi w pasku", () => {
+    const css = windowMenuCss("always", true);
+    expect(own(css).some((r) => /display:\s*inline-block/.test(r))).toBe(true);
+    expect(rulesOf(css).some((r) => r.includes("> .panel-button--close") && /display:\s*none/.test(r))).toBe(true);
+    expect(css).not.toContain("!important");
+  });
+
+  it("w trybie wąskiego okna × pojawia się tylko w wąskim nagłówku", () => {
+    for (const r of own(windowMenuCss("narrow", true)).filter((x) => !x.startsWith(".ui-more"))) {
+      expect(r).toContain(".managed-panel__header--stacked");
+    }
   });
 });
