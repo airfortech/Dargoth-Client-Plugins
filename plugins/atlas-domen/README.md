@@ -76,95 +76,109 @@ ustawianie położenia przestanie działać (atlas zostanie tam, gdzie był).
 
 ## Kopia danych
 
-Wszystko, co atlas zapamiętuje (kalibracje GPS, poprawione punkty i napisy
+Wszystko, co atlas zapamiętuje (przypisania obszarów i punkty kontrolne GPS, poprawione punkty i napisy
 miast, własne miejsca, ustawienia, wybrana mapa i filtry), jest zapisane
 tylko w tej przeglądarce. Menu → Wtyczki → Atlas domen → „Kopia danych”:
 
 - **Zapisz kopię do pliku** pobiera `atlas-domen-kopia-RRRR-MM-DD.json`.
-- **Wczytaj kopię z pliku…** pokazuje, co jest w kopii (ile kalibracji,
+- **Wczytaj kopię z pliku…** pokazuje, co jest w kopii (ile punktów, obszarów,
   miejsc itd.), i dopiero po „Zastąp moje dane” zastępuje dane w tej
   przeglądarce. Zmiany działają od razu, bez przeładowania.
 
-Kalibracje są zapisane z `internal_id` lokacji, więc po przeniesieniu
+**Moje zmiany w atlasie** (w tym samym oknie) usuwają wybrane grupy: punkty
+kontrolne GPS, ustawione obszary, własne miejsca, poprawione punkty miast
+albo położenia napisów, z potwierdzeniem. „Przywróć domyślne opcje” zmienia
+tylko opcje okna ustawień, bez tych danych.
+
+Punkty kontrolne są zapisane z `internal_id` lokacji, a przypisania po nazwie obszaru, więc po przeniesieniu
 znajdują swoje lokacje nawet wtedy, gdy mapa w drugiej przeglądarce ma inne
 numery lokacji.
 
 ## GPS: gdzie jest postać
 
-Niebieska kropka pokazuje przybliżone położenie postaci; zmienia się przy
-każdym kroku na mapie klienta. Przycisk ◎ (przy przybliżaniu) albo „Pokaż”
-w panelu przełącza mapę i centruje na kropce.
+Niebieska kropka pokazuje, w której części świata jest postać; zmienia się
+przy każdym kroku na mapie klienta. Przycisk ◎ (przy przybliżaniu) albo
+„Pokaż” w panelu przełącza mapę i centruje na kropce.
 
-Mapa klienta ma kilkadziesiąt obszarów, każdy z własnym układem kratek, które
-nie łączą się ze sobą. Dlatego każdy obszar dostaje własne przeliczenie
-kratek na punkt atlasu (przesunięcie i skala), liczone z kotwic. Twoje
-kalibracje i przystanki liczą się razem i oba są pinezkami, które poprawiają
-okolicę. Rodzaje kotwic, od najlepszej:
+Mapa klienta ma ok. 60 obszarów. Każdy obszar ma przypisanie do atlasu:
 
-1. **Twoja kalibracja** (zakładka GPS w trybie edycji, opis niżej).
-   Kalibracja to pinezka: w tej lokacji kropka trafia dokładnie w wskazany
-   punkt, a poprawka działa w okolicy (w ok. 15 krokach słabnie do połowy,
-   dalej zanika). Kilka kalibracji w jednym obszarze się sumuje: wzdłuż traktu
-   poprawiaj kropkę co kilkanaście kroków, a między pinezkami przechodzi
-   płynnie. Nowa kalibracja zastępuje starą tylko w promieniu 2–3 kroków.
-2. **Przystanek** statku albo dyliżansu w mieście z punktem na atlasie.
-   Też jest pinezką: na przystanku kropka stoi dokładnie w mieście, nawet gdy
-   obszar ma kilka przystanków, których jedno przeliczenie nie trafia naraz
-   (np. Północna Tilea). Kalibracja w tej samej lokacji ma pierwszeństwo.
-   Miasto stawia się po przystankach dyliżansu; port liczy się tylko
-   w mieście bez dyliżansu (port bywa na skraju miasta albo za rzeką).
-3. **Środek obszaru** nazwanego jak miasto (np. obszar Brugge).
-4. **Sąsiad:** obszar bez kotwic bierze przeliczenie od sąsiedniego obszaru
-   przez przejścia graniczne (kropka z przerywaną obwódką). To najmniej
-   dokładne, warto tu skalibrować.
+- **Miasta.** Jedno miasto: kropka stoi w nim w całym obszarze (np. obszar
+  Urbimo → Urbimo, obszar Varieno, czyli łąki wokół miasta → Varieno). Kilka
+  miast: kropka staje przy mieście najbliższym w krokach po drogach mapy
+  klienta (np. Polnocna Tilea → Toscania, Urbimo, Varieno, Viadaza). Kroki
+  liczą się do granicy obszaru miasta, gdy mapa klienta ma obszar o jego
+  nazwie, a w innym razie do jego przystanku. Linie dyliżansów nazywają
+  miastem także rozdroża poza nim (np. przystanek „Urbimo” linii Varieno –
+  Campogrotta stoi w Polnocnej Tilei, 2 kroki przed Urbimo).
+- **Punkt na atlasie** dla obszaru bez miasta (Mahakam, Pustynia
+  Zerrikańska): kropka z dużą przerywaną obwódką, czyli „gdzieś tutaj”.
+- **Brak:** bez kropki, panel pokazuje tylko nazwę obszaru (np. Statki).
 
-### Edycja kalibracji (Edycja → zakładka GPS)
+W obszarze samego miasta kroki liczą się do jego przystanków (np. w obszarze
+Campogrotta kropka stoi przy Alimento, gdy bliżej jest tratwa do Alimento).
 
-- **Na atlasie** kalibracje to niebieskie romby; miasta są wtedy przygaszone
-  i nie da się ich przesunąć. **Na mapie klienta** lokacje kalibracji są
-  podświetlone na niebiesko (tylko gdy zakładka GPS jest otwarta).
-- **Lista** pod spodem: kalibracje pogrupowane po obszarach, obszar, w którym
-  stoisz, pierwszy; przy każdej nazwa lokacji (albo numer) i liczba kroków.
-- **Kliknięcie** rombu albo pozycji na liście zaznacza kalibrację, przybliża
-  do niej atlas i **ustawia mapę klienta w jej lokacji** (lokalnie, jak
-  `/ustaw`; nic nie idzie do gry). Przycisk „Wróć do mojej lokacji” cofa to,
-  a pierwszy prawdziwy krok w grze i tak ustawia mapę na nowo.
-- **Poprawianie** zaznaczonej: przeciągnij romb, kliknij atlas w nowym
-  miejscu, użyj strzałek w panelu albo na klawiaturze (2 px, z Shiftem 10 px).
-  Do tego „Prowadź” (droga na mapie klienta, jak jej „Prowadź”) i „Usuń”.
-  Esc odznacza.
-- **Nowa:** „Jestem tutaj”, potem kliknięcie atlasu tam, gdzie stoi postać.
-  Bez zaznaczenia strzałki przesuwają kropkę tam, gdzie stoisz (tworzą
-  kalibrację albo poprawiają najbliższą).
-- **Z mapy klienta** (prawy przycisk na lokacji → Pluginy):
-  „Atlas: pokaż na atlasie” otwiera atlas w miejscu tej lokacji (czerwone
-  kółko przez kilka sekund), „Atlas: kalibruj tę lokację” ustawia w niej mapę
-  klienta i od razu włącza „Jestem tutaj”.
-- Lokacja, której nie ma już na mapie klienta, jest szara i przekreślona:
-  usuń ją albo zrób nową.
+**Domyślnie** obszar nazwany jak miasto wskazuje to miasto (i inne miasta
+z przystankiem w nim, np. Campogrotta → także Alimento), a obszar
+z przystankami statków albo dyliżansów wskazuje te miasta i do tego miasta
+z własnym obszarem, do którego się z niego wprost wchodzi (np. Polnocna
+Tilea → także Scorcio, Ebino, Campogrotta, Salignac). Pozostałe obszary
+są bez położenia, dopóki ich nie ustawisz. Na mapie klienta z grudnia 2026
+dotyczy to ok. 20 obszarów, m.in. Mahakamu, Ziem Czaszki, Baccali, Pustyni
+Zerrikańskiej i Gór Sinych.
+
+**Punkt kontrolny** („Jestem tutaj”) pokazuje kropkę w swojej lokacji
+i okolicy. W obszarze z miastami liczy się jak jeszcze jedno miasto
+(najbliższy w krokach wygrywa), w pozostałych, gdy jest najwyżej 15 kroków
+stąd. Przydaje się np. przy moście albo przełęczy między miastami.
+Punkt można nazwać: wybrać miasto z atlasu (np. Alimento; kropka staje wtedy
+w punkcie miasta) albo wpisać własną nazwę (np. Zamek Drachenfels). Panel
+pisze wtedy „obszar Campogrotta · Alimento (2 kroki)”, a bez nazwy „przy
+Twoim punkcie (2 kroki)”.
+
+Panel pisze np. „Jesteś: obszar Polnocna Tilea · najbliżej Varieno
+(12 kroków)”. „Obszar” to nazwa obszaru z mapy klienta (nie miasto).
+
+### Edycja (Edycja → zakładka GPS)
+
+- **Na górze** obszar, w którym stoisz (albo wybrany z listy): jego
+  przypisanie i czy jest automatyczne, czy ustawione przez Ciebie.
+- **Rodzaj:** *Miasta*, *Punkt* albo *Brak*.
+  - *Miasta:* kliknij miasto na atlasie, żeby je dodać albo usunąć
+    (miasta obszaru mają niebieską obwódkę), albo wybierz z listy „+ Dodaj
+    miasto…” (kliknięcie pokazuje wszystkie, wpisany fragment zawęża listę,
+    Enter dodaje pierwsze pasujące). × przy nazwie usuwa miasto.
+  - *Punkt:* kliknij na atlasie, gdzie leży obszar; kolejne kliknięcie go
+    przenosi.
+- **Pokaż na mapie gry** ustawia mapę klienta w obszarze (lokalnie, jak
+  `/ustaw`; nic nie idzie do gry), **Przywróć automatyczne** cofa Twoje
+  przypisanie, **Mój obszar** wraca do obszaru, w którym stoisz.
+- **Pod spodem dwie zakładki:** *Obszary* (wszystkie obszary mapy klienta)
+  i *Punkty* (punkty kontrolne ze wszystkich obszarów). Przyciski Miasta /
+  Punkt / Brak na górze dotyczą tylko obszaru z nagłówka.
+- **Obszary:** bez położenia są na górze; kliknięcie wybiera obszar do edycji
+  i pokazuje jego miasto albo punkt na atlasie.
+- **Punkty kontrolne:** „Jestem tutaj” (w obszarze, w którym stoisz), potem
+  kliknięcie atlasu. Na atlasie to niebieskie romby, na mapie klienta są
+  podświetlone. Zaznaczony punkt poprawisz przeciągnięciem, kliknięciem albo
+  strzałkami (1 px, z Shiftem 10 px); do tego „Pokaż na mapie gry”,
+  „Prowadź” i „Usuń”. Pole „Nazwa w napisie GPS”: wpisz fragment (np. camp,
+  bez polskich znaków też), a lista pod polem pokaże pasujące miasta;
+  kliknięcie miasta działa od razu. Inną nazwę zapisz Enterem albo
+  przyciskiem, puste pole usuwa nazwę. Przesunięcie punktu
+  przypisanego do miasta zostawia nazwę miasta, ale daje własne położenie.
+- **Z mapy klienta** (prawy przycisk na lokacji → Pluginy): „Atlas: pokaż
+  na atlasie”, „Atlas: przypisz obszar” (otwiera edycję obszaru tej
+  lokacji) i „Atlas: punkt kontrolny tutaj”.
+- Esc odznacza punkt albo wraca do obszaru, w którym stoisz.
 
 Piksele są w układzie grafiki atlasu (1920×1165), więc wielkość okna
 i przybliżenie nie zmieniają zapisanych położeń.
 
-Panel pisze np. „Jesteś: obszar Urbimo · położenie dobre”. „Obszar” to nazwa
-obszaru z mapy klienta (nie miasto), a ocena odpowiada kotwicy: *dokładne*
-(1), *dobre* (2), *średnie* (3), *zgrubne* (4). Po najechaniu myszą na napis
-widać, skąd położenie się wzięło.
-
-Lokacje pod ziemią liczą się jak powierzchnia tego samego obszaru (poziom
-mapy jest pomijany). Obszar, którego nie da się powiązać z atlasem (np. Ziemie
-Czaszki), pokazuje tylko nazwę; kalibracja nada mu położenie.
-
-Na mapie klienta z grudnia 2026 typowy błąd to kilkadziesiąt pikseli atlasu
-(sprawdzane przez zgadywanie miast bez ich własnych kotwic: mediana 58 px,
-najwięcej ok. 190 px), a położenie ma ok. 88% lokacji.
-
 **Zmiany mapy klienta.** Gdy gracze przerabiają mapę, numery lokacji mogą się
-zmienić. Przeliczenia liczą się zawsze od nowa z aktualnej mapy klienta
-(po jej wczytaniu i przyciskiem „Przelicz położenia”). Przystanki i Twoje
-kalibracje są szukane po stałym identyfikatorze lokacji (`internal_id`), a gdy
-go zabraknie, po nazwie obszaru i zapisanych kratkach. Panel GPS w edycji
-mówi, ile kalibracji albo przystanków się nie odnalazło.
+zmienić. GPS czyta mapę klienta od nowa po jej wczytaniu i przyciskiem
+„Odśwież z mapy klienta”. Przystanki i punkty kontrolne są szukane po stałym
+identyfikatorze lokacji (`internal_id`), a przypisania po nazwie obszaru.
+Panel GPS w edycji mówi, ile punktów albo przystanków się nie odnalazło.
 
 ## Położenia miast
 

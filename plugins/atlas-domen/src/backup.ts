@@ -8,7 +8,7 @@ export const BACKUP_FORMAT = "atlas-domen-kopia";
 export const BACKUP_VERSION = 1;
 
 /** Klucze w api.storage.global, które trafiają do kopii. */
-export const BACKUP_KEYS = ["ustawienia", "kalibracja", "polozenia", "napisy", "wlasne", "mapa", "filtry", "sortowanie"] as const;
+export const BACKUP_KEYS = ["ustawienia", "kalibracja", "obszary", "polozenia", "napisy", "wlasne", "mapa", "filtry", "sortowanie"] as const;
 export type BackupKey = (typeof BACKUP_KEYS)[number];
 
 export interface Backup {
@@ -23,6 +23,7 @@ export interface Backup {
 
 export interface BackupSummary {
   anchors: number;
+  areas: number;
   positions: number;
   labels: number;
   custom: number;
@@ -51,6 +52,7 @@ const count = (v: unknown) => (Array.isArray(v) ? v.length : v && typeof v === "
 export function summarize(b: Backup): BackupSummary {
   return {
     anchors: count(b.data.kalibracja),
+    areas: count(b.data.obszary),
     positions: count(b.data.polozenia),
     labels: count(b.data.napisy),
     custom: count(b.data.wlasne),
@@ -88,4 +90,24 @@ export function parseBackup(text: string): ParseResult {
     data,
   };
   return { ok: true, backup, summary: summarize(backup) };
+}
+
+/** Zmiany gracza, które można usunąć osobno (opcje ma „Przywróć domyślne”). */
+export const CLEAR_GROUPS = [
+  { id: "kalibracja", label: "Punkty kontrolne GPS", forms: ["punkt", "punkty", "punktów"], empty: [] },
+  { id: "obszary", label: "Ustawione obszary GPS", forms: ["obszar", "obszary", "obszarów"], empty: {} },
+  { id: "wlasne", label: "Własne miejsca", forms: ["miejsce", "miejsca", "miejsc"], empty: [] },
+  { id: "polozenia", label: "Poprawione punkty miast", forms: ["punkt", "punkty", "punktów"], empty: {} },
+  { id: "napisy", label: "Położenia napisów miast", forms: ["napis", "napisy", "napisów"], empty: {} },
+] as const satisfies readonly { id: BackupKey; label: string; forms: readonly [string, string, string]; empty: unknown }[];
+export type ClearId = (typeof CLEAR_GROUPS)[number]["id"];
+
+/** Ile zmian jest w każdej grupie. */
+export function clearCounts(get: (key: BackupKey) => unknown): Record<ClearId, number> {
+  return Object.fromEntries(CLEAR_GROUPS.map((g) => [g.id, count(get(g.id))])) as Record<ClearId, number>;
+}
+
+/** Zapisuje puste wartości wybranych grup. */
+export function clearGroups(ids: readonly ClearId[], set: (key: BackupKey, v: unknown) => void) {
+  for (const g of CLEAR_GROUPS) if (ids.includes(g.id)) set(g.id, Array.isArray(g.empty) ? [] : {});
 }

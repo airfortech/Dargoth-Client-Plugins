@@ -2,9 +2,13 @@ import type { PluginApi } from "@arkadia/plugin-types";
 import STOP_ROOMS from "./data/stopRooms.json";
 import {
   calibrate,
+  controlTarget,
   locate,
+  sanitizeAssigns,
   sanitizeUserAnchors,
   type AnchorPlace,
+  type AreaAssign,
+  type AreaAssigns,
   type Calibration,
   type GpsArea,
   type StopRoom,
@@ -12,9 +16,10 @@ import {
 } from "./gps";
 import { MAP_H, MAP_IDS, MAP_W, type MapId } from "./places";
 import type { Transport } from "./connections";
-import type { AnchorInfo, GpsHooks, GpsState } from "./view";
+import type { AnchorInfo, AreaInfo, GpsHooks, GpsState } from "./view";
 
 const KEY_ANCHORS = "kalibracja";
+const KEY_ASSIGNS = "obszary";
 /**
  * Nowa kalibracja tak blisko starej (w kratkach mapy klienta, ok. 2–3 kroki)
  * zastępuje ją; dalsze się sumują.
@@ -28,6 +33,8 @@ export interface GpsTracker extends GpsHooks {
   visit(roomId: number): boolean;
   /** Czyta kalibracje z pamięci od nowa (po wczytaniu kopii). */
   reload(): void;
+  /** Nazwa obszaru mapy klienta, w którym leży lokacja. */
+  areaOf(roomId: number): string | null;
   dispose(): void;
 }
 
@@ -41,8 +48,10 @@ export function createGpsTracker(
 ): GpsTracker {
   const store = api.storage.global;
   let anchors: UserAnchor[] = sanitizeUserAnchors(store.get(KEY_ANCHORS, []), MAP_IDS);
+  let assigns: AreaAssigns = sanitizeAssigns(store.get(KEY_ASSIGNS, {}));
   let places: AnchorPlace[] = [];
   let cal: Calibration | null = null;
+  let areaList: GpsArea[] = [];
   let dirty = true;
 
   /** Podświetlenie kalibracji na mapie klienta (tylko w zakładce GPS edycji). */
@@ -104,7 +113,8 @@ export function createGpsTracker(
       const areas = readAreas();
       // Mapa klienta jeszcze się nie wczytała: spróbujemy przy następnym ruchu.
       if (!areas.length) return null;
-      cal = calibrate({ areas, places, stops, user: anchors });
+      areaList = areas;
+      cal = calibrate({ areas, places, stops, user: anchors, assigns });
       dirty = false;
     }
     return cal;
@@ -187,16 +197,50 @@ export function createGpsTracker(
       return { fix: c ? locate(c, r) : null, area };
     },
     here,
-    nudge(dx: number, dy: number) {
-      const room = api.map.getRoom();
+    areas(): AreaInfo[] {
       const c = ensure();
-      if (!room || !c) return false;
-      const area = c.names.get(Number(room.area));
-      const fix = locate(c, { id: room.id, area: Number(room.area), x: room.x, y: -room.y });
-      if (!area || !fix) return false;
-      // Kalibracja w lokacji postaci, w punkcie obecnej kropki przesuniętej o (dx, dy);
-      // zastępuje kalibrację z tej okolicy (jak „Jestem tutaj”).
-      return here(fix.map, Math.min(MAP_W, Math.max(0, fix.x + dx)), Math.min(MAP_H, Math.max(0, fix.y + dy)));
+      if (!c) return [];
+      const room = api.map.getRoom();
+      const hereArea = room ? Number(room.area) : null;
+      const ctrl = new Map<number, number>();
+      for (const id of c.controls.keys()) {
+        const ar = c.rooms.get(id)?.area;
+        if (ar !== undefined) ctrl.set(ar, (ctrl.get(ar) ?? 0) + 1);
+      }
+      return areaList
+        .filter((a) => a.rooms.length)
+        .map((a) => {
+          const e = c.assign.get(a.id)!;
+          return { name: a.name, assign: e.a, auto: e.auto, rooms: a.rooms.length, controls: ctrl.get(a.id) ?? 0, here: a.id === hereArea };
+        });
+    },
+    setArea(name: string, a: AreaAssign | null) {
+      const next = { ...assigns };
+      if (a) next[name] = a;
+      else delete next[name];
+      assigns = sanitizeAssigns(next);
+      store.set(KEY_ASSIGNS, assigns);
+      changed();
+    },
+    areaOf(roomId: number) {
+      const c = ensure();
+      const r = c?.rooms.get(roomId);
+      return r ? (c!.names.get(r.area) ?? null) : null;
+    },
+    showArea(name: string) {
+      const c = ensure();
+      const a = areaList.find((x) => x.name === name);
+      if (!c || !a || !a.rooms.length) return false;
+      // Przystanek miasta z przypisania albo lokacja w środku obszaru.
+      const e = c.assign.get(a.id)!.a;
+      const stop = e.kind === "places" ? e.places.flatMap((id) => c.targets.get(id) ?? []).find((id) => c.rooms.get(id)?.area === a.id) : undefined;
+      if (stop !== undefined) return visit(stop);
+      const surface = a.rooms.filter((r) => r.z === 0);
+      const rs = surface.length ? surface : a.rooms;
+      const mx = [...rs.map((r) => r.x)].sort((p, q) => p - q)[rs.length >> 1];
+      const my = [...rs.map((r) => r.y)].sort((p, q) => p - q)[rs.length >> 1];
+      const best = rs.reduce((b, r) => ((r.x - mx) ** 2 + (r.y - my) ** 2 < (b.x - mx) ** 2 + (b.y - my) ** 2 ? r : b));
+      return visit(best.id);
     },
     anchors(): AnchorInfo[] {
       const room = api.map.getRoom();
@@ -207,8 +251,10 @@ export function createGpsTracker(
       } catch {
         // Bez odległości lista i tak działa.
       }
+      const byId = new Map(places.map((p) => [p.id, p]));
       return anchors.map((a, i) => {
         const id = ids[i];
+        const t = controlTarget(a, byId);
         let name = "";
         let found = false;
         try {
@@ -220,15 +266,35 @@ export function createGpsTracker(
         } catch {
           // jak niżej: lokacja nieznana
         }
-        return { ...a, index: i, roomId: id, found, name, steps: room ? (id === room.id ? 0 : (dist.get(id) ?? null)) : null };
+        return { ...a, map: t.map, x: t.x, y: t.y, title: t.name, index: i, roomId: id, found, name, steps: room ? (id === room.id ? 0 : (dist.get(id) ?? null)) : null };
       });
     },
     moveAnchor(index: number, map: MapId, x: number, y: number) {
       const a = anchors[index];
       if (!a) return;
-      anchors = anchors.map((o, i) =>
-        i === index ? { ...o, map, x: Math.round(Math.min(MAP_W, Math.max(0, x))), y: Math.round(Math.min(MAP_H, Math.max(0, y))) } : o,
-      );
+      // Punkt przypisany do miasta po przesunięciu zostaje z nazwą miasta, ale już z własnym położeniem.
+      const city = a.place ? places.find((p) => p.id === a.place) : undefined;
+      anchors = anchors.map((o, i) => {
+        if (i !== index) return o;
+        const { place: _p, ...rest } = o;
+        return {
+          ...(city ? { ...rest, label: o.label || city.name } : o),
+          map,
+          x: Math.round(Math.min(MAP_W, Math.max(0, x))),
+          y: Math.round(Math.min(MAP_H, Math.max(0, y))),
+        };
+      });
+      save();
+    },
+    nameAnchor(index: number, n: { place: string } | { label: string } | null) {
+      const a = anchors[index];
+      if (!a) return;
+      const { place: _p, label: _l, ...rest } = a;
+      const label = n && "label" in n ? n.label.trim().slice(0, 60) : "";
+      const city = n && "place" in n ? places.find((p) => p.id === n.place) : undefined;
+      // Przypisanie do miasta: romb staje w jego punkcie.
+      const next: UserAnchor = city ? { ...rest, place: city.id, map: city.map, x: city.x, y: city.y } : label ? { ...rest, label } : rest;
+      anchors = anchors.map((o, i) => (i === index ? next : o));
       save();
     },
     goTo(index: number) {
@@ -240,6 +306,7 @@ export function createGpsTracker(
     visit,
     reload() {
       anchors = sanitizeUserAnchors(store.get(KEY_ANCHORS, []), MAP_IDS);
+      assigns = sanitizeAssigns(store.get(KEY_ASSIGNS, {}));
       refreshHighlight();
       changed();
     },

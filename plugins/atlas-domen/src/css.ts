@@ -127,6 +127,22 @@ export const ATLAS_CSS = `
 /* edycja GPS: kalibracje jako romby, miasta przygaszone i nieklikalne */
 .ad-root.is-gps .ad-city { opacity: .45; pointer-events: none; }
 .ad-root.is-gps .ad-routes { display: none; }
+/* edycja obszaru z miastami: miasta klikalne, miasta obszaru wyróżnione */
+.ad-root.is-gps.is-area-places .ad-city { opacity: .7; pointer-events: auto; cursor: pointer; }
+.ad-root.is-gps .ad-city.in-area { opacity: 1; }
+.ad-root.is-gps .ad-city.in-area .o { stroke: #3b82c4; stroke-width: 3; stroke-dasharray: none; r: 8.5; }
+.ad-areapt { pointer-events: none; }
+.ad-areapt .halo { fill: rgba(59,130,196,.18); stroke: #3b82c4; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ad-areapt .c { fill: #3b82c4; stroke: #f4ead2; stroke-width: 1.5; }
+.ad-achips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+.ad-achip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px;
+  border: 1px solid #3b82c4; font: 14px var(--ad-body-font); color: var(--popup-text); }
+.ad-root .ad-achip button { all: unset; cursor: pointer; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%;
+  color: var(--popup-text-subtle); font-size: 15px; line-height: 1; }
+.ad-root .ad-achip button:hover { color: var(--popup-text); background: color-mix(in srgb, var(--popup-accent) 18%, transparent); }
+.ad-aadd-wrap { margin-bottom: 6px; }
+.ad-aadd { width: 100%; margin-bottom: 6px; padding: 5px 8px; border-radius: 4px; border: 1px solid var(--ad-line-soft);
+  background: var(--popup-section-bg); color: var(--popup-text); font: 14px var(--ad-body-font); }
 .ad-anchor { cursor: grab; }
 .ad-anchor .hit { fill: transparent; }
 .ad-anchor .d { fill: #3b82c4; stroke: #f4ead2; stroke-width: 1; }
@@ -141,8 +157,9 @@ export const ATLAS_CSS = `
 .ad-me .dot { fill: #3b82c4; stroke: #f4ead2; stroke-width: 2; }
 .ad-me .ring { fill: none; stroke: #3b82c4; stroke-width: 2; opacity: .6; }
 .ad-me .pulse { fill: #3b82c4; opacity: 0; animation: ad-me-pulse 2s ease-out infinite; }
-.ad-me.q-near .ring, .ad-me.q-area .ring { stroke-dasharray: 3 2.5; opacity: .9; }
-.ad-me.q-near .dot { fill: #6f9fcc; }
+/* punkt obszaru („gdzieś tutaj”): duża przerywana obwódka */
+.ad-me.q-point .ring { r: 22; stroke-dasharray: 4 3; opacity: .9; fill: rgba(59,130,196,.14); }
+.ad-me.q-point .dot { fill: #6f9fcc; }
 @keyframes ad-me-pulse { 0% { r: 6; opacity: .55; } 100% { r: 26; opacity: 0; } }
 .ad-zoom button:disabled { opacity: .35; cursor: default; }
 .ad-gps { display: flex; align-items: center; gap: 8px; margin-top: 8px; font: 14px/1.3 var(--ad-body-font); color: var(--popup-text-dim); }
@@ -197,6 +214,26 @@ export const ATLAS_CSS = `
 .ad-root .ad-etabs button[aria-selected="true"] { color: var(--popup-text); border-color: var(--ad-line-soft); border-bottom-color: transparent;
   background: color-mix(in srgb, var(--popup-accent) 8%, transparent); }
 .ad-root .ad-etabs button:focus-visible { outline: 1px solid var(--popup-accent); outline-offset: -2px; }
+.ad-gtabs { padding-top: 8px; }
+.ad-root .ad-gtabs button { height: 26px; padding: 0 10px; white-space: nowrap; }
+.ad-root .ad-form .ad-actions.tight { padding: 0; }
+/* Pole nazwy punktu kontrolnego: wygląda jak „+ Dodaj miasto…”, lista nad treścią pod spodem. */
+.ad-combo-field { display: flex; flex-direction: column; gap: 3px; }
+.ad-combo-field > .ad-combo-lbl { font: 600 11px/1.4 var(--ad-head-font); letter-spacing: .1em; text-transform: uppercase; color: var(--popup-text-subtle); }
+.ad-combo { position: relative; }
+.ad-root .ad-combo-in { box-sizing: border-box; margin: 0; padding-right: 26px; outline: none;
+  background: var(--popup-section-bg) no-repeat right 9px center / 10px 6px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23998f7c' stroke-width='1.5'/%3E%3C/svg%3E"); }
+/* Bez poświaty i złotej ramki przy kliknięciu (jak „+ Dodaj miasto…”). */
+.ad-root .ad-combo .ad-combo-in:is(:focus, :focus-visible) { outline: none; box-shadow: none; border-color: var(--ad-line-soft); }
+.ad-suggest { position: absolute; z-index: 5; top: calc(100% - 1px); left: 0; right: 0; list-style: none; margin: 0; padding: 3px;
+  border: 1px solid var(--ad-line-soft); border-radius: 0 0 4px 4px;
+  /* Kolor motywu bywa półprzezroczysty: pod nim pełne tło, żeby nie prześwitywała treść. */
+  background: linear-gradient(var(--popup-section-bg), var(--popup-section-bg)), #15120e;
+  max-height: 240px; overflow-y: auto; }
+.ad-root .ad-suggest button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; justify-content: space-between; gap: 8px;
+  padding: 4px 8px; border-radius: 3px; font: 14px var(--ad-body-font); color: var(--popup-text); }
+.ad-root .ad-suggest button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--popup-accent) 22%, transparent); outline: none; }
 .ad-etabs .n { font: 500 12px/1 var(--ad-body-font); letter-spacing: 0; color: var(--popup-text-subtle); }
 .ad-item:hover, .ad-item:focus-visible { background: color-mix(in srgb, var(--popup-accent) 14%, transparent); }
 .ad-item[aria-disabled="true"] { cursor: default; color: var(--popup-text-medium); }
@@ -213,6 +250,8 @@ export const ATLAS_CSS = `
 .ad-empty { padding: 4px 8px; font: italic 14px var(--ad-body-font); color: var(--popup-text-subtle); }
 .ad-hint { padding: 22px 18px; font: italic 16px/1.45 var(--ad-body-font); color: color-mix(in srgb, var(--popup-text) 70%, transparent); }
 .ad-sec .ad-hint { padding: 2px 18px 8px; font-size: 14px; }
+.ad-abody { padding: 4px 18px 0; }
+.ad-abody > .ad-sort { margin-top: 10px; }
 .ad-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; }
 .ad-actions.tight { padding: 0 4px; }
 .ad-btn { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 4px; border: 1px solid var(--ad-line);
@@ -278,6 +317,7 @@ export const ATLAS_CSS = `
   .ad-panel { border-left: 0; border-top: 1px solid color-mix(in srgb, var(--popup-accent) 55%, transparent);
     box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
   .ad-head { padding: 12px 16px; }
+  .ad-abody { padding: 4px 16px 0; }
   .ad-name { font-size: 20px; }
   .ad-root:not(.has-sel):not(.is-edit):not(.is-search) .ad-panel .ad-scroll,
   .ad-panel .ad-foot { display: none; }

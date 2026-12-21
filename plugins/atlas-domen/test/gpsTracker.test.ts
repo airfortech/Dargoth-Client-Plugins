@@ -56,40 +56,67 @@ describe("GPS: śledzenie", () => {
     let changes = 0;
     const t = createGpsTracker(f.api, { transports: [], enabled: () => true, onChange: () => changes++ });
     t.setPlaces([{ id: "miasto", name: "Miasto", map: "ishtar", x: 500, y: 600 }]);
-    // Kotwica: środek obszaru (kratka 20) w punkcie Miasta; lokacja 1 leży 20 kratek na zachód.
-    const start = t.state().fix!;
-    expect(start).toMatchObject({ y: 600, area: "Miasto" });
+    expect(t.state().fix).toMatchObject({ room: 1, area: "Miasto" });
     f.moveTo(1);
     f.emit("enterLocation");
     expect(changes).toBe(1);
-    expect(t.state().fix!.x).toBe(start.x + 50); // 40 kratek * 1,25 px
+    expect(t.state().fix).toMatchObject({ room: 2 });
     f.emit("mapMove");
     expect(changes).toBe(2);
     t.dispose();
     expect(f.count("enterLocation") + f.count("mapMove") + f.count("mapReady")).toBe(0);
   });
 
-  it("y z klienta jest odwrócone (północ = mniejsze y): lokacja na północ wychodzi wyżej na atlasie", () => {
+  it("obszar nazwany jak miasto pokazuje miasto; przypisanie gracza zmienia to od razu i trafia do pamięci", () => {
     const f = fakeApi();
-    const t = createGpsTracker(f.api, { transports: [], enabled: () => true, onChange: () => {} });
+    let changes = 0;
+    const t = createGpsTracker(f.api, { transports: [], enabled: () => true, onChange: () => changes++ });
     t.setPlaces([{ id: "miasto", name: "Miasto", map: "ishtar", x: 500, y: 600 }]);
-    const start = t.state().fix!;
-    const r = f.api.map.getRoom()!;
-    r.y = -40; // 40 kratek na północ w układzie klienta
-    expect(t.state().fix!.y).toBe(start.y - 50);
+    expect(t.state().fix).toMatchObject({ x: 500, y: 600, quality: "place", target: "Miasto", area: "Miasto" });
+    expect(t.areas()).toEqual([{ name: "Miasto", assign: { kind: "places", places: ["miasto"] }, auto: true, rooms: 2, controls: 0, here: true }]);
+    t.setArea("Miasto", { kind: "point", map: "stary", x: 10, y: 20 });
+    expect(changes).toBe(1);
+    expect(t.state().fix).toMatchObject({ map: "stary", x: 10, y: 20, quality: "point" });
+    expect(f.api.storage.global.get("obszary", {})).toEqual({ Miasto: { kind: "point", map: "stary", x: 10, y: 20 } });
+    expect(t.areas()[0].auto).toBe(false);
+    t.setArea("Miasto", { kind: "none" });
+    expect(t.state()).toEqual({ fix: null, area: "Miasto" });
+    t.setArea("Miasto", null);
+    expect(t.state().fix).toMatchObject({ quality: "place" });
+    expect(t.areaOf(2)).toBe("Miasto");
     t.dispose();
   });
 
-  it("strzałki przesuwają kropkę dokładnie o podane piksele; kolejne kliknięcia zastępują kalibrację", () => {
+  it("nazwa punktu kontrolnego: miasto przenosi romb do miasta, przesunięcie zostawia nazwę miasta", () => {
+    const f = fakeApi();
+    const t = createGpsTracker(f.api, { transports: [], enabled: () => true, onChange: () => {} });
+    t.setPlaces([
+      { id: "miasto", name: "Miasto", map: "ishtar", x: 500, y: 600 },
+      { id: "zamek", name: "Zamek", map: "ishtar", x: 520, y: 640 },
+    ]);
+    t.here("ishtar", 510, 610);
+    t.nameAnchor(0, { place: "zamek" });
+    expect(t.anchors()[0]).toMatchObject({ place: "zamek", title: "Zamek", x: 520, y: 640 });
+    expect(t.state().fix).toMatchObject({ target: "Zamek", x: 520, y: 640, quality: "control" });
+    t.moveAnchor(0, "ishtar", 521, 640);
+    expect(t.anchors()[0]).toMatchObject({ label: "Zamek", title: "Zamek", x: 521 });
+    expect(t.anchors()[0].place).toBeUndefined();
+    t.nameAnchor(0, { label: "Zamek Drachenfels" });
+    expect(t.state().fix).toMatchObject({ target: "Zamek Drachenfels", x: 521 });
+    t.nameAnchor(0, null);
+    expect(t.anchors()[0]).toMatchObject({ title: "Twój punkt" });
+    expect((f.api.storage.global.get("kalibracja", []) as object[])[0]).not.toHaveProperty("label");
+    t.dispose();
+  });
+
+  it("„Jestem tutaj” zapisuje punkt kontrolny, który pokazuje kropkę w swojej lokacji", () => {
     const f = fakeApi();
     const t = createGpsTracker(f.api, { transports: [], enabled: () => true, onChange: () => {} });
     t.setPlaces([{ id: "miasto", name: "Miasto", map: "ishtar", x: 500, y: 600 }]);
-    const start = t.state().fix!;
-    expect(t.nudge(0, -2)).toBe(true);
-    expect(t.nudge(10, 0)).toBe(true);
-    expect(t.state().fix).toMatchObject({ x: start.x + 10, y: start.y - 2, quality: "user" });
+    expect(t.here("ishtar", 520, 610)).toBe(true);
+    expect(t.state().fix).toMatchObject({ x: 520, y: 610, quality: "control" });
     expect(t.anchors()).toHaveLength(1);
-    expect(t.anchors()[0]).toMatchObject({ index: 0, steps: 0 }); // stoimy w niej
+    expect(t.anchors()[0]).toMatchObject({ index: 0, steps: 0 }); // stoimy w nim
     t.dispose();
   });
 
@@ -106,7 +133,7 @@ describe("GPS: śledzenie", () => {
     expect(t.canGoHome()).toBe(false);
     expect(t.goTo(0)).toBe(true);
     expect(f.api.map.getRoom()!.id).toBe(2);
-    expect(t.state().fix).toMatchObject({ x: 710, y: 590, quality: "user" });
+    expect(t.state().fix).toMatchObject({ x: 710, y: 590, quality: "control" });
     expect(t.canGoHome()).toBe(true);
     t.goHome();
     expect(f.api.map.getRoom()!.id).toBe(1);
@@ -130,8 +157,10 @@ describe("GPS: śledzenie", () => {
     const t = createGpsTracker(f.api, { transports: [], enabled: () => true, onChange: () => changes++ });
     expect(t.anchors()).toHaveLength(0);
     f.api.storage.global.set("kalibracja", [{ area: "Miasto", iid: "i2", room: 2, gx: 40, gy: 0, map: "ishtar", x: 700, y: 600 }]);
+    f.api.storage.global.set("obszary", { Miasto: { kind: "none" } });
     t.reload();
     expect(t.anchors()).toHaveLength(1);
+    expect(t.areas()[0]).toMatchObject({ assign: { kind: "none" }, auto: false });
     expect(changes).toBe(1);
     t.dispose();
   });

@@ -1,7 +1,7 @@
 import type { PluginApi } from "@arkadia/plugin-types";
 import { BUTTON_PLACES, DEFAULTS, NUMBER_FIELDS, sanitize, type NumberField, type Settings } from "./settings";
 import type { Measure } from "./windowPlacer";
-import { parseBackup, type Backup, type BackupSummary } from "./backup";
+import { CLEAR_GROUPS, parseBackup, type Backup, type BackupSummary, type ClearId } from "./backup";
 import { targetRect } from "./windowPlacer";
 import {
   ANCHOR_NAMES,
@@ -29,6 +29,10 @@ export interface SettingsStore {
   backup(): { name: string; text: string };
   /** Wczytuje kopię (zastępuje dane) i zwraca nowe ustawienia. */
   restore(b: Backup): Settings;
+  /** Ile zmian gracza jest w każdej grupie. */
+  counts(): Record<ClearId, number>;
+  /** Usuwa wybrane zmiany gracza (atlas i GPS od razu bez nich). */
+  clear(ids: ClearId[]): void;
 }
 
 const ARROWS: Record<Anchor, string> = { 7: "↖", 8: "↑", 9: "↗", 4: "←", 5: "•", 6: "→", 1: "↙", 2: "↓", 3: "↘" };
@@ -244,7 +248,8 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
   };
   const describe = (s: BackupSummary) =>
     [
-      `${s.anchors} ${plural(s.anchors, "kalibracja GPS", "kalibracje GPS", "kalibracji GPS")}`,
+      `${s.anchors} ${plural(s.anchors, "punkt kontrolny GPS", "punkty kontrolne GPS", "punktów kontrolnych GPS")}`,
+      `${s.areas} ${plural(s.areas, "ustawiony obszar", "ustawione obszary", "ustawionych obszarów")}`,
       `${s.custom} ${plural(s.custom, "własne miejsce", "własne miejsca", "własnych miejsc")}`,
       `${s.positions} ${plural(s.positions, "poprawiony punkt", "poprawione punkty", "poprawionych punktów")}`,
       `${s.labels} ${plural(s.labels, "położenie napisu", "położenia napisów", "położeń napisów")}`,
@@ -302,7 +307,7 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       h(
         "div",
         { className: "popup-muted", style: { fontSize: "12px" } },
-        "Dane atlasu są zapisane tylko w tej przeglądarce. Kopia to plik ze wszystkim: kalibracjami GPS, punktami i napisami miast, własnymi miejscami i ustawieniami. Wczytaj ją w innej przeglądarce albo na innym komputerze.",
+        "Dane atlasu są zapisane tylko w tej przeglądarce. Kopia to plik ze wszystkim: przypisaniami obszarów i punktami kontrolnymi GPS, punktami i napisami miast, własnymi miejscami i ustawieniami. Wczytaj ją w innej przeglądarce albo na innym komputerze.",
       ),
       h(
         "div",
@@ -330,6 +335,59 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
           ),
         ),
       msg && h(Notice, { variant: msg.kind === "error" ? "danger" : "success", onClose: () => setMsg(null) }, msg.text),
+    );
+  }
+
+  /** Usuwanie własnych zmian (punktów GPS, obszarów, miejsc), z potwierdzeniem. */
+  function ClearSection() {
+    const [counts, setCounts] = useState(store.counts());
+    const [picked, setPicked] = useState<ClearId[]>([] as ClearId[]);
+    const [asking, setAsking] = useState(false);
+    const [msg, setMsg] = useState<string | null>(null);
+    const toggle = (id: ClearId, on: boolean) => setPicked(on ? [...picked, id] : picked.filter((x: ClearId) => x !== id));
+    const chosen = CLEAR_GROUPS.filter((g) => picked.includes(g.id) && counts[g.id] > 0);
+    const what = (g: (typeof CLEAR_GROUPS)[number]) => `${g.label[0].toLowerCase()}${g.label.slice(1)} (${counts[g.id]})`;
+    const run = () => {
+      store.clear(chosen.map((g) => g.id));
+      setMsg(`Usunięto: ${chosen.map(what).join(", ")}.`);
+      setCounts(store.counts());
+      setPicked([]);
+      setAsking(false);
+    };
+    return h(
+      "div",
+      { className: "popup-section popup-stack" },
+      h("div", { className: "popup-muted" }, "Moje zmiany w atlasie"),
+      h(
+        "div",
+        { className: "popup-muted", style: { fontSize: "12px" } },
+        "„Przywróć domyślne opcje” na dole zmienia tylko opcje z tego okna. Tutaj usuniesz to, co dodałeś albo poprawiłeś w atlasie.",
+      ),
+      ...CLEAR_GROUPS.map((g) =>
+        h(Check, {
+          key: g.id,
+          label: `${g.label}: ${counts[g.id]}`,
+          checked: picked.includes(g.id) && counts[g.id] > 0,
+          disabled: counts[g.id] === 0,
+          onChange: (e: { target: { checked: boolean } }) => toggle(g.id, e.target.checked),
+        }),
+      ),
+      !asking && h("div", null, h(Button, { variant: "ghost", disabled: !chosen.length, onClick: () => (setMsg(null), setAsking(true)) }, "Usuń zaznaczone…")),
+      asking &&
+        chosen.length > 0 &&
+        h(
+          "div",
+          { className: "ad-restore" },
+          h("div", null, `Usunąć: ${chosen.map(what).join(", ")}?`),
+          h("div", { className: "ad-restore-warn" }, "Tego nie da się cofnąć. Jeśli chcesz je zachować, najpierw zapisz kopię do pliku (wyżej)."),
+          h(
+            "div",
+            { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+            h(Button, { onClick: run }, "Usuń"),
+            h(Button, { variant: "ghost", onClick: () => setAsking(false) }, "Anuluj"),
+          ),
+        ),
+      msg && h(Notice, { variant: "success", onClose: () => setMsg(null) }, msg),
     );
   }
 
@@ -380,16 +438,17 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
         h(
           "div",
           { className: "popup-muted", style: { fontSize: "12px" } },
-          "Położenie jest przybliżone: liczone z lokacji na mapie klienta. Poprawisz je w atlasie: Edycja → GPS → Jestem tutaj.",
+          "Kropka pokazuje miasto albo miejsce przypisane do obszaru mapy klienta, w którym stoisz. Przypisania zmienisz w atlasie: Edycja → GPS.",
         ),
       ),
       h(PositionSection, { pos: values.window, onChange: (p: WindowPos) => change({ window: p }) }),
       h(BackupSection, { onRestored: (next: Settings) => setValues(next) }),
+      h(ClearSection, null),
       h(
         "div",
         { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
         h(Button, { onClick: () => store.openAtlas() }, "Otwórz atlas"),
-        h(Button, { variant: "ghost", onClick: () => change({ ...DEFAULTS }) }, "Przywróć domyślne"),
+        h(Button, { variant: "ghost", onClick: () => change({ ...DEFAULTS }), title: "Tylko opcje z tego okna; punkty GPS, obszary i miejsca zostają" }, "Przywróć domyślne opcje"),
       ),
     );
   }

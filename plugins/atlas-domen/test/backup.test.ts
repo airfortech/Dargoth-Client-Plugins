@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACKUP_FORMAT, backupFileName, makeBackup, parseBackup } from "../src/backup";
+import { BACKUP_FORMAT, backupFileName, clearCounts, clearGroups, makeBackup, parseBackup } from "../src/backup";
 
 const stored: Record<string, unknown> = {
   ustawienia: { button: "footer", gps: true },
@@ -31,5 +31,21 @@ describe("kopia danych", () => {
 
   it("nazwa pliku z datą", () => {
     expect(backupFileName(new Date(2026, 11, 5))).toBe("atlas-domen-kopia-2026-12-05.json");
+  });
+});
+
+describe("usuwanie własnych zmian", () => {
+  it("liczy grupy i czyści tylko wybrane, pustymi wartościami właściwego typu", () => {
+    const data: Record<string, unknown> = {
+      kalibracja: [{}, {}],
+      obszary: { A: { kind: "none" } },
+      wlasne: [{}],
+      polozenia: { wyzima: {} },
+      napisy: {},
+      ustawienia: { size: 120 },
+    };
+    expect(clearCounts((k) => data[k])).toEqual({ kalibracja: 2, obszary: 1, wlasne: 1, polozenia: 1, napisy: 0 });
+    clearGroups(["kalibracja", "polozenia"], (k, v) => (data[k] = v));
+    expect(data).toMatchObject({ kalibracja: [], polozenia: {}, obszary: { A: { kind: "none" } }, wlasne: [{}], ustawienia: { size: 120 } });
   });
 });

@@ -9,11 +9,11 @@ import { createSettingsContent } from "./src/settingsWindow";
 import { createWindowPlacer, measure } from "./src/windowPlacer";
 import { createGpsTracker, type GpsTracker } from "./src/gpsTracker";
 import type { Transport } from "./src/connections";
-import { backupFileName, BACKUP_KEYS, makeBackup, type Backup } from "./src/backup";
+import { backupFileName, BACKUP_KEYS, clearCounts, clearGroups, makeBackup, type Backup, type ClearId } from "./src/backup";
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.10.6";
+const VERSION = "0.12.0";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";
@@ -202,7 +202,11 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           return { name: backupFileName(now), text: JSON.stringify(b, null, 1) };
         },
         restore: (b: Backup) => {
-          for (const k of BACKUP_KEYS) if (b.data[k] !== undefined) api.storage.global.set(k, b.data[k]);
+          for (const k of BACKUP_KEYS) {
+            if (b.data[k] !== undefined) api.storage.global.set(k, b.data[k]);
+            // Kopia sprzed przypisań obszarów: obszary wracają do domyślnych.
+            else if (k === "obszary") api.storage.global.set(k, {});
+          }
           // Ustawienia od razu, potem kalibracje i atlas zbudowany od nowa z pamięci.
           settings = sanitize(api.storage.global.get(KEY_SETTINGS, {}));
           api.storage.global.set(KEY_SETTINGS, settings);
@@ -213,6 +217,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           view?.reload();
           gps?.reload();
           return settings;
+        },
+        counts: () => clearCounts((k) => api.storage.global.get<unknown>(k, undefined)),
+        clear: (ids: ClearId[]) => {
+          clearGroups(ids, (k, v) => api.storage.global.set(k, v));
+          view?.reload();
+          gps?.reload();
         },
         openAtlas,
       }),
@@ -236,7 +246,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     if (!settings.gps) return;
     openThen(() => view?.showRoom(roomId));
   });
-  api.map.addRoomMenuEntry("Atlas: kalibruj tę lokację", (roomId) => {
+  api.map.addRoomMenuEntry("Atlas: przypisz obszar", (roomId) => {
+    if (!settings.gps) return;
+    const area = gps?.areaOf(roomId);
+    if (area) openThen(() => view?.editArea(area));
+  });
+  api.map.addRoomMenuEntry("Atlas: punkt kontrolny tutaj", (roomId) => {
     if (!settings.gps) return;
     // Mapa klienta staje w tej lokacji (lokalnie, nic nie idzie do gry).
     if (!gps?.visit(roomId)) return;
