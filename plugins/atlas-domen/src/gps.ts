@@ -6,7 +6,7 @@
  * więc każdy obszar dostaje własne przeliczenie: punkt = przesunięcie + skala * kratka.
  * Przesunięcie bierze się z kotwic, czyli lokacji o znanym punkcie atlasu:
  *   user - „Jestem tutaj” gracza (też pinezka: lokalna poprawka, patrz pinOffset),
- *   stop - przystanek statku albo dyliżansu w mieście z punktem,
+ *   stop - przystanek statku albo dyliżansu w mieście z punktem (też pinezka),
  *   area - środek obszaru nazwanego jak miasto (np. obszar Brugge),
  *   near - obszar bez kotwic: przybliżenie od sąsiada przez przejścia graniczne.
  * Wszystko liczy się od nowa z aktualnej mapy klienta, więc zmiana numerów
@@ -59,6 +59,8 @@ export interface StopRoom {
   room: number;
   iid: string | null;
   area: string | null;
+  /** Dyliżans albo statek; miasto bierze dyliżans przed portem. Brak = jak dyliżans. */
+  kind?: "ship" | "carriage";
 }
 
 export interface AreaFix {
@@ -83,6 +85,8 @@ export interface Pin {
   gy: number;
   dx: number;
   dy: number;
+  /** Kalibracja gracza (nie przystanek): tylko ona daje „położenie dobre”. */
+  user?: boolean;
 }
 
 export interface Calibration {
@@ -188,12 +192,14 @@ function fitArea(list: Anchor[]): AreaFix {
     anchors: own.length,
     pins: [],
   };
-  fix.pins = own
-    .filter((a) => a.quality === "user")
-    .map((a) => {
-      const [px, py] = project(fix, a.gx, a.gy);
-      return { gx: a.gx, gy: a.gy, dx: a.x - px, dy: a.y - py };
-    });
+  // Pinezki: kalibracje gracza i przystanki (przystanek w mieście to dokładnie
+  // to miasto, a jedno przeliczenie obszaru z kilku przystanków je uśrednia).
+  // Kalibracje pierwsze, żeby w tej samej kratce wygrywały z przystankiem.
+  const pinOf = (a: Anchor): Pin => {
+    const [px, py] = project(fix, a.gx, a.gy);
+    return { gx: a.gx, gy: a.gy, dx: a.x - px, dy: a.y - py, ...(a.quality === "user" ? { user: true } : {}) };
+  };
+  fix.pins = [...own.filter((a) => a.quality === "user"), ...own.filter((a) => a.quality === "stop")].map(pinOf);
   return fix;
 }
 
@@ -210,8 +216,8 @@ export function pinOffset(pins: Pin[], gx: number, gy: number): { dx: number; dy
   let near = false;
   for (const p of pins) {
     const d2 = (p.gx - gx) ** 2 + (p.gy - gy) ** 2;
-    if (d2 < 1e-9) return { dx: p.dx, dy: p.dy, near: true };
-    if (d2 <= PIN_RADIUS ** 2) near = true;
+    if (d2 < 1e-9) return { dx: p.dx, dy: p.dy, near: !!p.user };
+    if (d2 <= PIN_RADIUS ** 2 && p.user) near = true;
     const w = 1 / d2;
     sw += w;
     sx += w * p.dx;
@@ -274,8 +280,11 @@ export function calibrate({ areas, places, stops, user }: CalibrateInput): Calib
   }
 
   const placeByName = new Map(places.map((p) => [normLabel(p.name), p]));
+  // Miasto stawiamy po przystankach dyliżansu; port liczy się tylko w mieście
+  // bez dyliżansu (port bywa na skraju miasta albo za rzeką, a przystanek
+  // dyliżansu zwykle w środku).
   let lostStops = 0;
-  const seenStop = new Set<number>();
+  const byPlace = new Map<AnchorPlace, { carriage: GpsRoom[]; ship: GpsRoom[] }>();
   for (const s of stops) {
     const p = placeByName.get(normLabel(s.label));
     if (!p) continue;
@@ -284,10 +293,18 @@ export function calibrate({ areas, places, stops, user }: CalibrateInput): Calib
       lostStops++;
       continue;
     }
-    if (seenStop.has(r.id)) continue;
-    seenStop.add(r.id);
-    anchors.push({ area: r.area, gx: r.x, gy: r.y, map: p.map, x: p.x, y: p.y, quality: "stop" });
+    const e = byPlace.get(p) ?? { carriage: [], ship: [] };
+    const list = s.kind === "ship" ? e.ship : e.carriage;
+    if (!list.includes(r)) list.push(r);
+    byPlace.set(p, e);
   }
+  const seenStop = new Set<number>();
+  for (const [p, e] of byPlace)
+    for (const r of e.carriage.length ? e.carriage : e.ship) {
+      if (seenStop.has(r.id)) continue;
+      seenStop.add(r.id);
+      anchors.push({ area: r.area, gx: r.x, gy: r.y, map: p.map, x: p.x, y: p.y, quality: "stop" });
+    }
 
   for (const a of areas) {
     const p = placeByName.get(normLabel(a.name));

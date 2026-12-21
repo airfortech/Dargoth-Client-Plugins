@@ -66,7 +66,9 @@ export const ATLAS_CSS = `
   background: #0d0b08; cursor: grab; user-select: none; }
 .ad-stage.is-panning { cursor: grabbing; }
 .ad-root.is-edit .ad-stage { cursor: crosshair; }
-.ad-world { position: absolute; left: 0; top: 0; width: 1920px; height: 1165px; transform-origin: 0 0; }
+/* świat ma rozmiar obrazu mapy (2× układu mapy), żeby przeglądarka rysowała go
+   w pełnej rozdzielczości, a nie powiększała obrazu 1920 px przy zoomie */
+.ad-world { position: absolute; left: 0; top: 0; width: 3840px; height: 2330px; transform-origin: 0 0; }
 .ad-world img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
 .ad-world svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ad-shade { position: absolute; inset: 0; pointer-events: none;

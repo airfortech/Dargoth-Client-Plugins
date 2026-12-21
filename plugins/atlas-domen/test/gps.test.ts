@@ -30,6 +30,54 @@ describe("GPS", () => {
     expect(n.y).toBe(Math.round(600 - 40 * DEFAULT_SCALE));
   });
 
+  it("kilka przystanków w obszarze: każdy wypada dokładnie w swoim mieście (przystanki to pinezki)", () => {
+    // Trzy przystanki, których położenia nie da się trafić jedną skalą na oś
+    // (jak rozdroża Polnocnej Tilei): bez pinezek przeliczenie je uśrednia.
+    const a: GpsArea[] = [
+      { id: 1, name: "Kraina", rooms: [room(10, 1, 0, 0), room(11, 1, 40, 0), room(12, 1, 20, 40), room(13, 1, 20, 20)] },
+    ];
+    const pl = [
+      { id: "a", name: "Aa", map: "stary" as const, x: 100, y: 500 },
+      { id: "b", name: "Bb", map: "stary" as const, x: 170, y: 520 },
+      { id: "c", name: "Cc", map: "stary" as const, x: 120, y: 430 },
+    ];
+    const st = [
+      { label: "Aa", room: 10, iid: "i10", area: "Kraina" },
+      { label: "Bb", room: 11, iid: "i11", area: "Kraina" },
+      { label: "Cc", room: 12, iid: "i12", area: "Kraina" },
+    ];
+    const cal = calibrate({ areas: a, places: pl, stops: st, user: [] });
+    expect(locate(cal, { id: 10, area: 1, x: 0, y: 0 })).toMatchObject({ x: 100, y: 500, quality: "stop" });
+    expect(locate(cal, { id: 11, area: 1, x: 40, y: 0 })).toMatchObject({ x: 170, y: 520, quality: "stop" });
+    expect(locate(cal, { id: 12, area: 1, x: 20, y: 40 })).toMatchObject({ x: 120, y: 430, quality: "stop" });
+    // Kalibracja gracza w tej samej kratce co przystanek wygrywa.
+    const user = [{ area: "Kraina", iid: "i10", room: 10, gx: 0, gy: 0, map: "stary" as const, x: 90, y: 510 }];
+    const cal2 = calibrate({ areas: a, places: pl, stops: st, user });
+    expect(locate(cal2, { id: 10, area: 1, x: 0, y: 0 })).toMatchObject({ x: 90, y: 510, quality: "user" });
+  });
+
+  it("miasto stawia się po przystanku dyliżansu, port liczy się tylko bez dyliżansu", () => {
+    const a: GpsArea[] = [
+      { id: 1, name: "Kraina", rooms: [room(10, 1, 0, 0), room(11, 1, 20, 0)] },
+      { id: 2, name: "Brzeg", rooms: [room(20, 2, 0, 0)] },
+    ];
+    const pl = [
+      { id: "m", name: "Miasto", map: "ishtar" as const, x: 500, y: 600 },
+      { id: "p", name: "Przystan", map: "ishtar" as const, x: 300, y: 300 },
+    ];
+    const st = [
+      { label: "Miasto", room: 11, iid: "i11", area: "Kraina", kind: "ship" as const },
+      { label: "Miasto", room: 10, iid: "i10", area: "Kraina", kind: "carriage" as const },
+      { label: "Przystan", room: 20, iid: "i20", area: "Brzeg", kind: "ship" as const },
+    ];
+    const cal = calibrate({ areas: a, places: pl, stops: st, user: [] });
+    // dyliżans w mieście, port 20 kratek na wschód (nie przyciągnięty do miasta)
+    expect(locate(cal, { id: 10, area: 1, x: 0, y: 0 })).toMatchObject({ x: 500, y: 600 });
+    expect(locate(cal, { id: 11, area: 1, x: 20, y: 0 })!.x).toBe(500 + 20 * DEFAULT_SCALE);
+    // miasto bez dyliżansu: port
+    expect(locate(cal, { id: 20, area: 2, x: 0, y: 0 })).toMatchObject({ x: 300, y: 300, quality: "stop" });
+  });
+
   it("obszar bez kotwic dostaje przybliżenie od sąsiada; odcięty nie ma przeliczenia", () => {
     const cal = calibrate({ areas: areas(), places, stops, user: [] });
     const f = locate(cal, { id: 20, area: 2, x: -100, y: 7 })!;

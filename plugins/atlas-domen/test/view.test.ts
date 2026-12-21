@@ -4,6 +4,7 @@ import TRANSPORTS from "../src/data/transports.json";
 import { PLACES } from "../src/data/placesData";
 import { createAtlasView, type AnchorInfo, type AtlasView, type Store } from "../src/view";
 import type { Transport } from "../src/connections";
+import { ATLAS_CSS } from "../src/css";
 
 function memoryStore(init: Record<string, unknown> = {}): Store & { data: Record<string, unknown> } {
   const data: Record<string, unknown> = { ...init };
@@ -179,7 +180,12 @@ describe("okno atlasu", () => {
     expect(ids).toContain("bialy-most");
     expect(ids).not.toContain("nuln");
     expect(ids).not.toContain("mekan");
-    expect(q('.ad-city[data-id="bialy-most"]').getAttribute("class")).toContain("approx");
+    expect(q('.ad-city[data-id="murivel"]').getAttribute("class")).toContain("approx");
+    // położenia ustawione przez gracza są wpisane do danych na stałe
+    expect(q('.ad-city[data-id="bialy-most"]').getAttribute("class")).not.toContain("approx");
+    expect(q('.ad-city[data-id="bialy-most"]').getAttribute("transform")).toBe("translate(650,551)");
+    expect(q('.ad-city[data-id="eysenlaan"]').getAttribute("transform")).toBe("translate(1265,691)");
+    expect(q('.ad-city[data-id="guleta"]').getAttribute("transform")).toBe("translate(1267,624)");
   });
 
   it("wybór z wyszukiwarki pokazuje połączenia i rysuje łuki", () => {
@@ -243,6 +249,19 @@ describe("okno atlasu", () => {
     expect(text().getAttribute("text-anchor")).toBe("end");
     view.root.dispatchEvent(new KeyboardEvent("keydown", { key: "5", bubbles: true }));
     expect(store.data.napisy).toEqual({});
+  });
+
+  it("mapa jest układana w rozdzielczości obrazu (2×) i skalowana o połowę", () => {
+    make();
+    const world = q(".ad-world");
+    q(".ad-zoom button").click(); // +
+    const cssScale = Number(/scale\(([^)]+)\)/.exec(world.style.transform)![1]);
+    // kropka ma skalę 1 / skala widoku (przy wielkości 100%); świat jest 2× większy,
+    // więc skala CSS świata to połowa skali widoku
+    const k = Number(/scale\(([^)]+)\)/.exec(q('.ad-city[data-id="novigrad"] .ad-pin').getAttribute("transform")!)![1]);
+    expect(cssScale).toBeCloseTo(1 / k / 2);
+    const css = ATLAS_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.ad-world \{[^}]*width: 3840px; height: 2330px;/);
   });
 
   it("ustawienie wielkości kropek działa od razu", () => {
@@ -331,6 +350,6 @@ describe("okno atlasu", () => {
     q(".ad-edit").click();
     (q('[data-act="reset"]') as HTMLButtonElement).click();
     expect(store.data.polozenia).toEqual({});
-    expect(q('.ad-city[data-id="anchor"]').getAttribute("transform")).toBe("translate(667,640)");
+    expect(q('.ad-city[data-id="anchor"]').getAttribute("transform")).toBe("translate(721,623)");
   });
 });

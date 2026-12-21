@@ -98,8 +98,8 @@ w panelu przełącza mapę i centruje na kropce.
 Mapa klienta ma kilkadziesiąt obszarów, każdy z własnym układem kratek, które
 nie łączą się ze sobą. Dlatego każdy obszar dostaje własne przeliczenie
 kratek na punkt atlasu (przesunięcie i skala), liczone z kotwic. Twoje
-kalibracje i przystanki liczą się razem, a kalibracje dodatkowo poprawiają
-okolicę jako pinezki. Rodzaje kotwic, od najlepszej:
+kalibracje i przystanki liczą się razem i oba są pinezkami, które poprawiają
+okolicę. Rodzaje kotwic, od najlepszej:
 
 1. **Twoja kalibracja** (zakładka GPS w trybie edycji, opis niżej).
    Kalibracja to pinezka: w tej lokacji kropka trafia dokładnie w wskazany
@@ -108,6 +108,11 @@ okolicę jako pinezki. Rodzaje kotwic, od najlepszej:
    poprawiaj kropkę co kilkanaście kroków, a między pinezkami przechodzi
    płynnie. Nowa kalibracja zastępuje starą tylko w promieniu 2–3 kroków.
 2. **Przystanek** statku albo dyliżansu w mieście z punktem na atlasie.
+   Też jest pinezką: na przystanku kropka stoi dokładnie w mieście, nawet gdy
+   obszar ma kilka przystanków, których jedno przeliczenie nie trafia naraz
+   (np. Północna Tilea). Kalibracja w tej samej lokacji ma pierwszeństwo.
+   Miasto stawia się po przystankach dyliżansu; port liczy się tylko
+   w mieście bez dyliżansu (port bywa na skraju miasta albo za rzeką).
 3. **Środek obszaru** nazwanego jak miasto (np. obszar Brugge).
 4. **Sąsiad:** obszar bez kotwic bierze przeliczenie od sąsiedniego obszaru
    przez przejścia graniczne (kropka z przerywaną obwódką). To najmniej

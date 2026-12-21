@@ -20,6 +20,9 @@ const UNRESOLVED = new Set([
   "Iseo gorny bieg",
   "Polnocny brzeg Pontaru",
   "Poludniowy brzeg Pontaru",
+  // rozdroże w Północnej Tilei (lokacja 5439), samego miasta Miragliano w grze nie ma
+  "Incrocio alla Miragliano",
+  "Miragliano",
 ]);
 
 describe("dane tras", () => {
@@ -27,6 +30,13 @@ describe("dane tras", () => {
     const missing = new Set<string>();
     for (const t of transports) for (const s of t.stops) if (!resolve(s.label) && !UNRESOLVED.has(s.label)) missing.add(s.label);
     expect([...missing]).toEqual([]);
+  });
+
+  it("położenia Starego Świata od gracza: Scorcio jest, Miragliano nie ma", () => {
+    const at = (id: string) => PLACES.find((p) => p.id === id);
+    expect(at("scorcio")).toMatchObject({ map: "stary", x: 213, y: 933, kind: "known" });
+    expect(at("heideck")).toMatchObject({ x: 745, y: 446, kind: "known" });
+    expect(at("miragliano")).toBeUndefined();
   });
 
   it("id miejsc są unikalne", () => {

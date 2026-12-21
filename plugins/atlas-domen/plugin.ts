@@ -13,7 +13,7 @@ import { backupFileName, BACKUP_KEYS, makeBackup, type Backup } from "./src/back
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.10.0";
+const VERSION = "0.10.6";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";

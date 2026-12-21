@@ -124,6 +124,9 @@ interface Filters {
   labels: boolean;
 }
 
+/** Obraz mapy ma 2× rozdzielczość układu mapy (3840×2330 przy 1920×1165); .ad-world
+ *  ma rozmiar obrazu, a widok skaluje go o 1/WORLD_RES, żeby zoom nie rozmywał mapy. */
+const WORLD_RES = 2;
 const KEY_MAP = "mapa";
 const KEY_FILTERS = "filtry";
 const KEY_POSITIONS = "polozenia";
@@ -283,7 +286,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   /** Skala grupy kropki w układzie mapy: znosi powiększenie mapy i nakłada pinSize. */
   const pinK = () => pinSize() / view.scale;
   const applyView = () => {
-    world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.scale})`;
+    world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.scale / WORLD_RES})`;
     const k = pinK();
     root.style.setProperty("--ad-k", String(k));
     for (const pin of gCities.querySelectorAll<SVGGElement>(".ad-pin")) pin.setAttribute("transform", `scale(${k})`);

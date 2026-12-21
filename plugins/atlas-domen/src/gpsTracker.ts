@@ -78,7 +78,7 @@ export function createGpsTracker(
   for (const t of opts.transports)
     for (const s of t.stops) {
       const d = stopData[String(s.room)];
-      stops.push({ label: s.label, room: s.room, iid: d?.iid ?? null, area: d?.area ?? null });
+      stops.push({ label: s.label, room: s.room, iid: d?.iid ?? null, area: d?.area ?? null, kind: t.kind });
     }
 
   // Klient przy wczytywaniu mapy odwraca znak y (północ = mniejsze y, jak na
