@@ -27,7 +27,7 @@ const BTN_HOVER = `filter: brightness(1.15); color: var(--pp-fg, var(--popup-tex
 const BTN_ACTIVE = `filter: brightness(.92); transform: translateY(1px);`;
 
 export const PANEL_CSS = `
-#${PANEL_ID} { z-index: 900; box-sizing: border-box; pointer-events: none; align-content: flex-start; align-items: flex-start; }
+#${PANEL_ID} { z-index: 900; box-sizing: border-box; pointer-events: none; }
 #${PANEL_ID} > * { pointer-events: auto; }
 #${PANEL_ID} .pp-btn { ${BTN} }
 #${PANEL_ID} .pp-btn:hover:not([disabled]) { ${BTN_HOVER} }

@@ -82,3 +82,68 @@ describe("okno edytora", () => {
     expect(store.get().buttons[0].textTone).toBe("");
   });
 });
+
+describe("eksport i import", () => {
+  const btn = (el: HTMLElement, t: string) => Array.from(el.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === t);
+  const paste = (el: HTMLElement, text: string) => {
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.pp-import-text")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(ta, text);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const sample = JSON.stringify({ version: 1, buttons: [{ id: "z", label: "Zaimportowany", command: "echo z" }], categories: [] });
+
+  it("„Kopiuj do schowka” kopiuje JSON bez pokazywania go; jest tylko pole do wklejania", async () => {
+    const writeText = vi.fn(async (_t: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { el } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    await act(async () => btn(el, "Kopiuj do schowka")!.click());
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(writeText.mock.calls[0][0] as string).buttons[0].label).toBe("A");
+    expect(el.textContent).toContain("Skopiowano do schowka.");
+    expect(el.querySelectorAll("textarea").length).toBe(1);
+    expect(el.querySelector("textarea[readonly]")).toBeNull();
+    expect(btn(el, "Eksportuj plik")).toBeTruthy();
+    expect(el.querySelector(".pp-file-btn")!.textContent).toBe("Importuj plik");
+  });
+  it("wklejony JSON przy pustej konfiguracji wczytuje się od razu", () => {
+    const { el, store } = mount({});
+    paste(el, sample);
+    act(() => btn(el, "Wczytaj")!.click());
+    expect(store.get().buttons[0].label).toBe("Zaimportowany");
+    expect(el.textContent).toContain("Zaimportowano.");
+  });
+  it("przy istniejących przyciskach pyta o zastąpienie; Anuluj nic nie zmienia, Zastąp wczytuje", () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    paste(el, sample);
+    act(() => btn(el, "Wczytaj")!.click());
+    expect(store.get().buttons[0].label).toBe("A");
+    expect(el.textContent).toContain("To zastąpi obecne przyciski");
+    act(() => btn(el, "Anuluj")!.click());
+    expect(store.get().buttons[0].label).toBe("A");
+    act(() => btn(el, "Wczytaj")!.click());
+    act(() => btn(el, "Zastąp")!.click());
+    expect(store.get().buttons[0].label).toBe("Zaimportowany");
+  });
+  it("zły JSON: komunikat o błędzie, konfiguracja bez zmian", () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    paste(el, "{nie json");
+    act(() => btn(el, "Wczytaj")!.click());
+    expect(el.textContent).toContain("To nie jest poprawny plik JSON.");
+    expect(store.get().buttons[0].label).toBe("A");
+  });
+  it("„Importuj plik” czyta wybrany plik i też pyta o zastąpienie", async () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File([sample], "przyciski.json", { type: "application/json" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(el.textContent).toContain("przyciski.json");
+    act(() => btn(el, "Zastąp")!.click());
+    expect(store.get().buttons[0].label).toBe("Zaimportowany");
+  });
+});

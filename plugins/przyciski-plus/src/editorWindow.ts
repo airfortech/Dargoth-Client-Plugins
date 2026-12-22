@@ -154,38 +154,95 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
       h("div", null, small("Dodaj kategorię", () => apply(ops.addCategory), "secondary")));
   }
 
+  /** Kopiowanie do schowka; gdy przeglądarka nie daje Clipboard API, zapas przez zaznaczone pole. */
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      /* spróbuj zapasu */
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-9999px;top:0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+
   function Transfer({ c }: { c: Config }) {
     const [withSettings, setWithSettings] = useState(true);
-    const [exported, setExported] = useState("");
     const [input, setInput] = useState("");
     const [msg, setMsg] = useState<null | { ok: boolean; text: string }>(null);
-    const [confirm, setConfirm] = useState(false);
-    const doImport = () => {
-      const r = importConfig(input, store.get());
-      if (!r.ok) { setMsg({ ok: false, text: r.error }); setConfirm(false); return; }
-      const hasData = store.get().buttons.length > 0 || store.get().categories.length > 0;
-      if (hasData && !confirm) { setConfirm(true); return; }
-      store.update(() => r.config);
-      setConfirm(false);
+    // Wczytany i sprawdzony import czekający na potwierdzenie (zastępuje obecne przyciski).
+    const [pending, setPending] = useState<null | { config: Config; source: string }>(null);
+
+    const hasData = () => store.get().buttons.length > 0 || store.get().categories.length > 0;
+    const apply = (config: Config) => {
+      store.update(() => config);
+      setPending(null);
       setMsg({ ok: true, text: "Zaimportowano." });
+    };
+    const load = (text: string, source: string) => {
+      const r = importConfig(text, store.get());
+      if (!r.ok) {
+        setPending(null);
+        setMsg({ ok: false, text: r.error });
+        return;
+      }
+      setMsg(null);
+      if (hasData()) setPending({ config: r.config, source });
+      else apply(r.config);
     };
     const download = () => {
       const url = URL.createObjectURL(new Blob([exportConfig(c, withSettings)], { type: "application/json" }));
       const a = document.createElement("a");
-      a.href = url; a.download = "przyciski-plus.json"; a.click();
-      URL.revokeObjectURL(url);
+      a.href = url;
+      a.download = "przyciski-plus.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMsg({ ok: true, text: "Zapisano plik przyciski-plus.json." });
     };
+    const copy = async () => {
+      const ok = await copyText(exportConfig(c, withSettings));
+      setMsg(ok ? { ok: true, text: "Skopiowano do schowka." } : { ok: false, text: "Nie udało się skopiować do schowka." });
+    };
+    const pickFile = async (e: { target: { files: FileList | File[] | null; value: string } }) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      load(await f.text(), `plik ${f.name}`);
+    };
+
     return h("div", { className: "popup-section popup-stack" },
       h("div", { className: "popup-muted" }, "Eksport i import"),
-      h(Check, { label: "Dołącz układ panelu", checked: withSettings, onChange: (e: { target: { checked: boolean } }) => setWithSettings(e.target.checked) }),
+      h(Check, { label: "Dołącz układ panelu do eksportu", checked: withSettings, onChange: (e: { target: { checked: boolean } }) => setWithSettings(e.target.checked) }),
       h("div", { className: "pp-actions" },
-        small("Eksportuj", () => setExported(exportConfig(c, withSettings))),
-        small("Kopiuj", () => { void navigator.clipboard?.writeText(exportConfig(c, withSettings)); }),
-        small("Pobierz plik", download)),
-      exported ? h("textarea", { className: "popup-input", readOnly: true, rows: 6, value: exported, style: { width: "100%", fontFamily: "monospace" } }) : null,
-      h("textarea", { className: "popup-input", rows: 6, placeholder: "Wklej tu wyeksportowany JSON…", value: input, style: { width: "100%", fontFamily: "monospace" },
-        onChange: (e: { target: { value: string } }) => { setInput(e.target.value); setConfirm(false); } }),
-      h("div", { className: "pp-actions" }, small(confirm ? "Na pewno? To zastąpi obecne przyciski" : "Wczytaj", doImport, confirm ? "danger" : "secondary")),
+        small("Eksportuj plik", download, "secondary"),
+        h("label", { className: "popup-btn popup-btn--control pp-file-btn" }, "Importuj plik",
+          h("input", { type: "file", accept: "application/json,.json", onChange: pickFile })),
+        small("Kopiuj do schowka", () => void copy(), "secondary")),
+      h("textarea", { className: "popup-input pp-import-text", rows: 5, placeholder: "Albo wklej tu JSON z przyciskami…", value: input, style: { width: "100%", fontFamily: "monospace", boxSizing: "border-box" },
+        onChange: (e: { target: { value: string } }) => setInput(e.target.value) }),
+      h("div", { className: "pp-actions" }, small("Wczytaj", () => load(input, "wklejony JSON"), "secondary")),
+      pending
+        ? h("div", { className: "pp-confirm" },
+            h("span", null, `Wczytać ${pending.source}? To zastąpi obecne przyciski i kategorie.`),
+            h("div", { className: "pp-actions" },
+              small("Zastąp", () => apply(pending.config), "danger"),
+              small("Anuluj", () => setPending(null))))
+        : null,
       msg ? h(Notice, { variant: msg.ok ? "success" : "danger", children: msg.text }) : null);
   }
 

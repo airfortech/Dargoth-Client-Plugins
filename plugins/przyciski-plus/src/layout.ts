@@ -88,6 +88,12 @@ export function panelStyle(s: PanelSettings, m: PanelMeasure): Record<string, st
     // Pionowo każda kolumna to osobna linia: stretch wyrównuje przyciski do najszerszego w kolumnie.
     "align-items": vertical ? "stretch" : "flex-start",
   };
+  // Przyciski dociągnięte do strony wyrównania: wolne miejsce w ramce zostaje po przeciwnej
+  // stronie (przy środku po obu). Oś główna: poziomo kolumna wyrównania, pionowo wiersz;
+  // druga oś (rzędy albo kolumny): odwrotnie.
+  const flex = (p: number) => (p === 0 ? "flex-start" : p === 1 ? "center" : "flex-end");
+  css["justify-content"] = flex(vertical ? row : col);
+  css["align-content"] = flex(vertical ? col : row);
   const shift = [col === 1 ? "-50%" : "0", row === 1 ? "-50%" : "0"];
   if (col === 0) css.left = `${Math.round(ref.left + ox)}px`;
   else if (col === 2) css.right = `${Math.round(m.view.width - (ref.left + ref.width) + ox)}px`;

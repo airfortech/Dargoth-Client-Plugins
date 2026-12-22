@@ -54,6 +54,26 @@ describe("panelStyle", () => {
   });
 });
 
+describe("przyciski w ramce dociągnięte do strony wyrównania", () => {
+  it("poziomo: lewo → od lewej, środek → na środku, prawo → do prawej", () => {
+    expect(panelStyle(S({ anchor: 7 }), m)["justify-content"]).toBe("flex-start");
+    expect(panelStyle(S({ anchor: 8 }), m)["justify-content"]).toBe("center");
+    expect(panelStyle(S({ anchor: 9 }), m)["justify-content"]).toBe("flex-end");
+    expect(panelStyle(S({ anchor: 3 }), m)["justify-content"]).toBe("flex-end");
+  });
+  it("pionowo: góra → od góry, środek → na środku, dół → do dołu", () => {
+    expect(panelStyle(S({ orientation: "vertical", anchor: 7 }), m)["justify-content"]).toBe("flex-start");
+    expect(panelStyle(S({ orientation: "vertical", anchor: 4 }), m)["justify-content"]).toBe("center");
+    expect(panelStyle(S({ orientation: "vertical", anchor: 1 }), m)["justify-content"]).toBe("flex-end");
+  });
+  it("kolumny i rzędy też od strony wyrównania (align-content)", () => {
+    expect(panelStyle(S({ orientation: "vertical", anchor: 9 }), m)["align-content"]).toBe("flex-end");
+    expect(panelStyle(S({ orientation: "vertical", anchor: 8 }), m)["align-content"]).toBe("center");
+    expect(panelStyle(S({ anchor: 1 }), m)["align-content"]).toBe("flex-end");
+    expect(panelStyle(S({ anchor: 7 }), m)["align-content"]).toBe("flex-start");
+  });
+});
+
 describe("panel mieści się w oknie odniesienia", () => {
   // okno gry: left 10, top 20, 600×400
   it("szerokość nie większa niż miejsce od lewej krawędzi z odsunięciem do prawej krawędzi okna gry", () => {

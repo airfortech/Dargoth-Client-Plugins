@@ -48,8 +48,11 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
    bez trybu edycji: „Edytuj przycisk” (ten sam formularz co ✎), „Dodaj przycisk obok”
    (w okienku: w tej samej sekcji), „Usuń przycisk”, „Włącz/Wyłącz tryb edycji”
    i „Ustawienia Przyciski+”. Menu zamyka wybór, klik poza nim albo Esc.
-7. **Eksport i import**: JSON do skopiowania lub pobrania. Import zastępuje
-   obecne przyciski (pyta „Na pewno?”) i odrzuca pliki w złym formacie bez zmian.
+7. **Eksport i import**: „Eksportuj plik” zapisuje `przyciski-plus.json`, „Importuj plik”
+   wczytuje plik z dysku, „Kopiuj do schowka” kopiuje JSON od razu (bez okienka z tekstem).
+   JSON możesz też wkleić w pole i kliknąć „Wczytaj”. Gdy masz już przyciski, import pyta
+   „Zastąp / Anuluj”; zły plik niczego nie zmienia. „Dołącz układ panelu do eksportu”
+   decyduje, czy w pliku jest też położenie i wygląd panelu.
 
 Okienko kategorii otwiera się zawsze w tym samym miejscu przy panelu, po stronie
 wybranej w ustawieniach (pod, nad, z prawej albo z lewej). Pod/nad panelem przylega

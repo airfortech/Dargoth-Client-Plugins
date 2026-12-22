@@ -47,6 +47,12 @@ export const EDITOR_CSS = `
   box-shadow: 0 6px 20px rgba(0,0,0,.55); }
 .pp-palette-lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--popup-text-subtle); }
 .pp-palette-row { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; }
+/* „Importuj plik”: etykieta z klasami przycisku klienta (popup-btn), w środku ukryte pole pliku. */
+.pp-file-btn { position: relative; }
+.pp-file-btn:focus-within { outline: 1px solid var(--popup-accent); outline-offset: 1px; }
+.pp-file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pp-confirm { display: grid; gap: 6px; padding: 8px 10px; border-radius: 4px; font-size: 13px; line-height: 1.4; color: var(--popup-text);
+  border: 1px solid color-mix(in srgb, var(--popup-danger, #de5555) 50%, transparent); background: color-mix(in srgb, var(--popup-danger, #de5555) 8%, transparent); }
 .pp-tone { display: flex; gap: 0; }
 .pp-tone button { all: unset; flex: 1; text-align: center; cursor: pointer; font-size: 12px; padding: 4px 0;
   color: var(--popup-text-medium); border: 1px solid color-mix(in srgb, var(--popup-accent) 40%, transparent); }
