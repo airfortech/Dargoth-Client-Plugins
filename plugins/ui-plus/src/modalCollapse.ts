@@ -15,8 +15,8 @@
  */
 import type { Anchor, StackItem } from "./modalCollapseCss";
 
-const MODAL = ".app-modal";
-const BIG_DIALOG = ".app-modal__dialog--xl, .app-modal__dialog--keys, .app-modal__dialog--automation";
+export const MODAL = ".app-modal";
+export const BIG_DIALOG = ".app-modal__dialog--xl, .app-modal__dialog--keys, .app-modal__dialog--automation";
 const HEADER = ".app-modal__header";
 export const COLLAPSE_CLASS = "ui-collapse";
 export const FADE_CLASS = "ui-fade";

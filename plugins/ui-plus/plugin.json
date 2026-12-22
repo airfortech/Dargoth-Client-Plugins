@@ -1,6 +1,6 @@
 {
   "name": "UI+",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "airfortech",
   "description": "Opcjonalne poprawki interfejsu klienta: separator przewijania (główne okno, walka, czat, inne okna), elementy stopki zawsze widoczne i zawijanie toolbara okien.",
   "entryPoint": "plugin.ts",

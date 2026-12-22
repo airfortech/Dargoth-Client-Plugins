@@ -1,6 +1,6 @@
 import type { PluginApi, PluginInfo } from "@arkadia/plugin-types";
 import { sanitize, sanitizeCollapsed, sanitizeFold, type FoldMode, type Collapsed, type Settings } from "./src/settings";
-import { FOOTER_CHIPS_CSS, sanitizeAlways, syncPlaceholders, type AlwaysChips } from "./src/footerChips";
+import { modalResizeCss, sanitizeSizes, startModalResize, type ModalSizes } from "./src/modalResize";
 import { createSettingsContent } from "./src/settingsWindow";
 import { splitLineCss, watchSplitLineDrag } from "./src/splitLine";
 import { collapsedStack, mainAnchor, startModalCollapse } from "./src/modalCollapse";
@@ -11,7 +11,7 @@ import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
 
 export const stableId = "ui-plus";
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const STYLE_ID = "ui-plus-style";
 const MENU_STYLE_ID = "ui-plus-window-menu";
 const FOLD_KEY = "okna";
@@ -20,16 +20,16 @@ const COLLAPSE_STYLE_ID = "ui-plus-modal-collapse";
 const COLLAPSE_KEY = "duzeOkna";
 const FADE_KEY = "przezroczystosc";
 const FADED_KEY = "przezroczyste";
-const CHIPS_STYLE_ID = "ui-plus-chips";
-const CHIPS_KEY = "stopka";
-const CHIPS_POLL_MS = 500;
+const RESIZE_STYLE_ID = "ui-plus-modal-resize";
+const RESIZE_KEY = "zmianaRozmiaru";
+const SIZES_KEY = "rozmiaryOkien";
 const STORAGE_KEY = "ustawienia";
 const COLLAPSED_KEY = "schowane";
 
 let stopDragWatch: (() => void) | undefined;
 let stopModalCollapse: (() => void) | undefined;
 let stopWindowMenu: (() => void) | undefined;
-let chipsTimer: ReturnType<typeof setInterval> | undefined;
+let stopModalResize: (() => void) | undefined;
 
 // Style trafiają do strony przez `document` (PluginApi nie ma wstrzykiwania stylów).
 const host = (): StyleHost => document as unknown as StyleHost;
@@ -37,7 +37,6 @@ const host = (): StyleHost => document as unknown as StyleHost;
 export async function init(api: PluginApi): Promise<PluginInfo> {
   let settings: Settings = sanitize(api.storage.global.get(STORAGE_KEY, {}));
   let collapsed: Collapsed = sanitizeCollapsed(api.storage.global.get(COLLAPSED_KEY, {}), settings);
-  let always: AlwaysChips = sanitizeAlways(api.storage.global.get(CHIPS_KEY, []));
   let fold: FoldMode = sanitizeFold(api.storage.global.get<unknown>(FOLD_KEY, "off"));
   let keepClose = api.storage.global.get<unknown>(KEEP_CLOSE_KEY, false) === true;
   let appliedCss = "";
@@ -98,15 +97,28 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   };
   applyModalTools();
 
-  // Sloty stopki są przebudowywane przez klienta (układ, rozmiar okna), więc
-  // zastępcze plakietki doprowadzamy do stanu z ustawień cyklicznie.
-  const applyChips = () => {
-    if (always.length > 0) installStyle(host(), CHIPS_STYLE_ID, FOOTER_CHIPS_CSS);
-    else removeStyle(host(), CHIPS_STYLE_ID);
-    syncPlaceholders(document as unknown as Parameters<typeof syncPlaceholders>[0], new Set(always));
+  // Ręczna zmiana rozmiaru dużych okien (domyślnie włączona); rozmiary są pamiętane osobno dla okien.
+  let resize = api.storage.global.get<unknown>(RESIZE_KEY, true) !== false;
+  let sizes: ModalSizes = sanitizeSizes(api.storage.global.get(SIZES_KEY, {}));
+  const applyResize = () => {
+    if (resize) {
+      installStyle(host(), RESIZE_STYLE_ID, modalResizeCss(sizes));
+      stopModalResize ??= startModalResize(
+        document,
+        () => sizes,
+        (next, final) => {
+          sizes = next;
+          installStyle(host(), RESIZE_STYLE_ID, modalResizeCss(sizes));
+          if (final) api.storage.global.set(SIZES_KEY, sizes);
+        },
+      );
+    } else {
+      stopModalResize?.();
+      stopModalResize = undefined;
+      removeStyle(host(), RESIZE_STYLE_ID);
+    }
   };
-  chipsTimer = setInterval(applyChips, CHIPS_POLL_MS);
-  applyChips();
+  applyResize();
 
   const render = () => {
     const css = splitLineCss(settings, collapsed);
@@ -161,11 +173,16 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           api.storage.global.set(FOLD_KEY, next);
           applyFold();
         },
-        getAlways: () => always,
-        setAlways: (next) => {
-          always = next;
-          api.storage.global.set(CHIPS_KEY, next);
-          applyChips();
+        getResize: () => resize,
+        setResize: (next) => {
+          resize = next;
+          api.storage.global.set(RESIZE_KEY, next);
+          applyResize();
+        },
+        resetSizes: () => {
+          sizes = {};
+          api.storage.global.set(SIZES_KEY, sizes);
+          applyResize();
         },
         set: (next) => {
           settings = next;
@@ -180,7 +197,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   return {
     name: "UI+",
     version: VERSION,
-    description: "Opcjonalne poprawki interfejsu: separator przewijania (osobno w głównym oknie, walce, czacie i pozostałych oknach) elementy stopki zawsze widoczne zawijanie toolbara okien oraz zwijanie dużych okien do nagłówka. Opcje w oknie UI+ (menu Wtyczki).",
+    description: "Opcjonalne poprawki interfejsu: separator przewijania (osobno w głównym oknie, walce, czacie i pozostałych oknach) zawijanie toolbara okien, zwijanie i przezroczystość dużych okien oraz ręczna zmiana ich rozmiaru. Opcje w oknie UI+ (menu Wtyczki).",
   };
 }
 
@@ -191,10 +208,9 @@ export async function destroy(): Promise<void> {
   stopWindowMenu?.();
   stopWindowMenu = undefined;
   removeStyle(host(), MENU_STYLE_ID);
-  clearInterval(chipsTimer);
-  chipsTimer = undefined;
-  syncPlaceholders(document as unknown as Parameters<typeof syncPlaceholders>[0], new Set());
-  removeStyle(host(), CHIPS_STYLE_ID);
+  stopModalResize?.();
+  stopModalResize = undefined;
+  removeStyle(host(), RESIZE_STYLE_ID);
   stopDragWatch?.();
   stopDragWatch = undefined;
   removeStyle(host(), STYLE_ID);

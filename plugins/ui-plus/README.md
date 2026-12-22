@@ -3,7 +3,7 @@
 Opcjonalne poprawki interfejsu klienta. Domyślnie plugin **niczego nie
 zmienia** (okno **UI+** w menu Wtyczki).
 
-## Co robi (0.7.0)
+## Co robi (0.8.0)
 
 ### Separator przewijania
 
@@ -21,16 +21,6 @@ innych pluginów).
   panel.
 - **Wyłączony.** Panel i linia znikają zupełnie, przewijanie działa jak w zwykłym
   oknie tekstu.
-
-### Elementy stopki zawsze widoczne
-
-Plakietki stopki (stan broni, timer walki, timer rozkazu, poczta...) same się
-chowają, gdy nie mają danych. W oknie UI+ jest lista tych samych elementów, w
-kolejności z ustawień stopki klienta, każdy z polem wyboru. Zaznaczony element
-jest w stopce zawsze: bez danych pokazuje się przyciemniony, z nazwą i kreską
-zamiast wartości, a gdy dane wrócą, zastępuje go prawdziwa plakietka. Dotyczy
-tylko elementów włączonych w ustawieniach stopki klienta. „Przywróć domyślne”
-odznacza wszystkie.
 
 ### Zawijaj toolbar (w każdym motywie)
 
@@ -68,6 +58,17 @@ prawej): robi okno przezroczystym o zadanym kryciu (ustawienie „Krycie okna”
 oknem przechodzą do gry. Stan pamiętany jest osobno dla każdego okna, także po
 zamknięciu. Obie opcje działają niezależnie i razem.
 
+### Zmiana rozmiaru okien
+
+Domyślnie **włączona**. Duże okna (Ustawienia, Wtyczki, Klawisze, Skrypty, Miejsca)
+mają w prawym dolnym rogu uchwyt: przeciągnij go, żeby zmienić szerokość i
+wysokość okna. Okno jest wyśrodkowane, więc szerokość rośnie na obie strony
+naraz (uchwyt idzie za kursorem). Rozmiar jest pamiętany osobno dla każdego
+okna; dwuklik uchwytu przywraca rozmiar domyślny, a „Przywróć rozmiary okien” w
+ustawieniach UI+ robi to dla wszystkich. Rozmiar nie przekracza ekranu. Na
+telefonie okna są na cały ekran, więc uchwytu nie ma, a zwinięte okno ma zawsze
+swój pasek.
+
 ## Uruchomienie lokalnie
 
 ```bash
@@ -85,8 +86,6 @@ samego przeciągania nie przejmuje. Reguły opierają się na elementach klienta
 w głównym oknie `#split-bottom`, `#split-handle`, `#main_text_output_msg_wrapper`,
 w oknach pobocznych `.popup-split-bottom`, `.popup-split-handle` oraz kontenerach
 `.combat-popup__messages` i `.chat-popup__messages`; po zmianie ich nazw w kliencie
-trzeba je poprawić. Zwijanie okien opiera się na `.app-modal`, `.app-modal__dialog`, `.app-modal__header` i zdarzeniu `app-modal:hidden`. Zastępcze plakietki stopki to dodatkowe dziecko pustego
-`.status-slot[data-footer-id]`, doprowadzane do stanu z ustawień co 0,5 s (klient
-przebudowuje sloty); ich styl bazuje na klasach `chip`, `chip__lab`, `chip__val`.
+trzeba je poprawić. Zwijanie okien opiera się na `.app-modal`, `.app-modal__dialog`, `.app-modal__header` i zdarzeniu `app-modal:hidden`. Uchwyt zmiany rozmiaru to dodatkowy przycisk w `.app-modal__dialog`, a rozmiary trafiają do arkusza pluginu (reguły na id okna).
 Schowany panel jest tylko niewidoczny (`visibility`), jego
 wysokość zostaje, bo klient zapisuje ją jako preferowaną. Okna wyniesione do osobnej karty przeglądarki mogą nie dostać stylu.

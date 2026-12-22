@@ -1,6 +1,5 @@
 import type { PluginApi } from "@arkadia/plugin-types";
 import { clampFade, FADE_MAX, FADE_MIN } from "./modalCollapseCss";
-import { chipsInClientOrder, sanitizeAlways, type AlwaysChips, type FooterChip } from "./footerChips";
 import { DEFAULTS, FOLD_MODES, SCHEMA, sanitize, sanitizeFold, type FoldMode, type Settings, type WindowKey } from "./settings";
 
 /** Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość (z krytem w %). */
@@ -14,9 +13,11 @@ export interface SettingsStore {
   get(): Settings;
   /** Zapisuje i stosuje ustawienia. */
   set(next: Settings): void;
-  /** Plakietki stopki, które mają być zawsze widoczne. */
-  getAlways(): AlwaysChips;
-  setAlways(next: AlwaysChips): void;
+  /** Ręczna zmiana rozmiaru dużych okien. */
+  getResize(): boolean;
+  setResize(next: boolean): void;
+  /** Zapomina zapamiętane rozmiary okien. */
+  resetSizes(): void;
   /** Przyciski okien schowane pod jednym przyciskiem ⋯. */
   getModalTools(): ModalTools;
   setModalTools(next: ModalTools): void;
@@ -30,43 +31,6 @@ export interface SettingsStore {
 export function createSettingsContent(api: PluginApi, store: SettingsStore) {
   const { createElement: h, useState, useEffect } = api.ui.react;
   const { Field: FormField, Select, Button, Notice, Check, Input } = api.ui.components;
-
-  /** Elementy stopki w kolejności z ustawień stopki klienta, każdy z polem „zawsze”. */
-  function FooterChipsSection({ always, onChange }: { always: AlwaysChips; onChange: (next: AlwaysChips) => void }) {
-    const [chips, setChips] = useState<FooterChip[]>(() => chipsInClientOrder(undefined));
-    useEffect(() => {
-      let alive = true;
-      void api.settings
-        .getUiSettings()
-        .then((ui) => alive && setChips(chipsInClientOrder((ui as unknown as { footerComponents?: unknown }).footerComponents)))
-        .catch(() => {});
-      return () => {
-        alive = false;
-      };
-    }, []);
-    const toggle = (id: string, on: boolean) => {
-      const next = sanitizeAlways(on ? [...always, id] : always.filter((x) => x !== id));
-      onChange(next);
-    };
-    return h(
-      "div",
-      { className: "popup-section popup-stack" },
-      h("div", { className: "popup-muted" }, "Elementy stopki"),
-      h(
-        "div",
-        { className: "popup-muted" },
-        "Zaznaczony element jest w stopce zawsze: gdy nie ma danych (np. po końcu walki), pokazuje się przyciemniony z kreską zamiast wartości. Dotyczy tylko elementów włączonych w ustawieniach stopki klienta.",
-      ),
-      // Dwie kolumny, a w wąskim oknie jedna (auto-fit zwija kolumny, gdy brak miejsca).
-      h(
-        "div",
-        { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: "6px 16px" } },
-        ...(chips as FooterChip[]).map((chip) =>
-          h(Check, { key: chip.id, label: chip.name, checked: always.includes(chip.id), onChange: (e: { target: { checked: boolean } }) => toggle(chip.id, e.target.checked) }),
-        ),
-      ),
-    );
-  }
 
   function WindowsSection() {
     const [fold, setFold] = useState<FoldMode>(store.getFold());
@@ -135,6 +99,20 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
     );
   }
 
+  function ResizeField() {
+    const [on, setOn] = useState<boolean>(store.getResize());
+    const change = (next: boolean) => {
+      setOn(next);
+      store.setResize(next);
+    };
+    return h(
+      FormField,
+      { hint: "Dodaje w prawym dolnym rogu okna uchwyt: przeciągnij, żeby zmienić szerokość i wysokość okna. Rozmiar jest pamiętany osobno dla każdego okna, a dwukrotne kliknięcie uchwytu przywraca rozmiar domyślny." },
+      h(Check, { label: "Zmiana rozmiaru okien", checked: on, onChange: (e: { target: { checked: boolean } }) => change(e.target.checked) }),
+      h("div", null, h(Button, { variant: "ghost", onClick: () => store.resetSizes() }, "Przywróć rozmiary okien")),
+    );
+  }
+
   function ModalsSection() {
     const [tools, setTools] = useState<ModalTools>(store.getModalTools());
     const change = (patch: Partial<ModalTools>) => {
@@ -157,6 +135,7 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
         h(Check, { label: "Przycisk przezroczystości okna", checked: tools.fade, onChange: (e: { target: { checked: boolean } }) => change({ fade: e.target.checked }) }),
       ),
       h(PercentField, { value: tools.opacity, onCommit: (n: number) => change({ opacity: n }) }),
+      h(ResizeField),
     );
   }
 
@@ -167,15 +146,9 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       setValues(next);
       store.set(next);
     };
-    const [always, setAlways] = useState<AlwaysChips>(store.getAlways());
-    const changeAlways = (next: AlwaysChips) => {
-      setAlways(next);
-      store.setAlways(next);
-    };
     const reset = () => {
       setValues({ ...DEFAULTS });
       store.set({ ...DEFAULTS });
-      changeAlways([]);
     };
 
     return h(
@@ -203,7 +176,6 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       ),
       h(WindowsSection),
       h(ModalsSection),
-      h(FooterChipsSection, { always, onChange: changeAlways }),
       h("div", null, h(Button, { variant: "ghost", onClick: reset }, "Przywróć domyślne")),
     );
   }
