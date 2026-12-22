@@ -6,8 +6,11 @@
 
 /** free: okno przesuwasz sam (jak w kliencie); game / browser: ustawia je plugin. */
 export type PosMode = "free" | "game" | "browser";
-export type SizeUnit = "%" | "px";
-export type Anchor = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+import { ANCHOR_NAMES, OFF_MAX, OFF_MIN, anchorCol, anchorRow, offBounds, offsetLabels, type Anchor, type Rect, type SizeUnit } from "../../../shared/placement";
+
+// Wspólne z innymi pluginami: my-plugins/shared/placement.ts
+export { ANCHOR_NAMES, OFF_MAX, OFF_MIN, anchorCol, anchorRow, offBounds, offsetLabels };
+export type { Anchor, Rect, SizeUnit };
 
 export interface WindowPos {
   mode: PosMode;
@@ -21,13 +24,6 @@ export interface WindowPos {
   wUnit: SizeUnit;
   h: number;
   hUnit: SizeUnit;
-}
-
-export interface Rect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
 }
 
 export const POS_DEFAULTS: WindowPos = {
@@ -56,17 +52,10 @@ export const POS_MODES: { value: PosMode; label: string; hint: string }[] = [
 /** Najmniejsze okno, przy którym atlas da się jeszcze używać. */
 export const MIN_W = 320;
 export const MIN_H = 240;
-export const OFF_MIN = -2000;
-export const OFF_MAX = 4000;
 export const PX_MAX = 6000;
-
-export const offBounds = (unit: SizeUnit) => (unit === "%" ? { min: -100, max: 100, step: 1 } : { min: OFF_MIN, max: OFF_MAX, step: 10 });
 
 export const sizeBounds = (unit: SizeUnit, axis: "w" | "h") =>
   unit === "%" ? { min: 10, max: 100, step: 5 } : { min: axis === "w" ? MIN_W : MIN_H, max: PX_MAX, step: 10 };
-
-export const anchorCol = (a: Anchor) => (a - 1) % 3; // 0 lewo, 1 środek, 2 prawo
-export const anchorRow = (a: Anchor) => (a >= 7 ? 0 : a >= 4 ? 1 : 2); // 0 góra, 1 środek, 2 dół
 
 const num = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
@@ -111,28 +100,6 @@ export function computeRect(p: WindowPos, ref: Rect, view: { width: number; heig
     height,
   };
 }
-
-/** Opis pól odsunięcia zależny od wyrównania. */
-export function offsetLabels(a: Anchor): { x: string; y: string } {
-  const col = anchorCol(a);
-  const row = anchorRow(a);
-  return {
-    x: col === 0 ? "Odsunięcie od lewej" : col === 2 ? "Odsunięcie od prawej" : "Przesunięcie w prawo (ujemne w lewo)",
-    y: row === 0 ? "Odsunięcie od góry" : row === 2 ? "Odsunięcie od dołu" : "Przesunięcie w dół (ujemne w górę)",
-  };
-}
-
-export const ANCHOR_NAMES: Record<Anchor, string> = {
-  7: "lewy górny róg",
-  8: "góra, środek",
-  9: "prawy górny róg",
-  4: "lewa strona, środek",
-  5: "środek",
-  6: "prawa strona, środek",
-  1: "lewy dolny róg",
-  2: "dół, środek",
-  3: "prawy dolny róg",
-};
 
 /** Szybkie ustawienia: jeden klik ustawia wszystko. */
 export const POS_PRESETS: { label: string; pos: WindowPos }[] = [

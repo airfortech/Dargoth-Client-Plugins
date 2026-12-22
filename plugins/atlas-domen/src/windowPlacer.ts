@@ -8,26 +8,14 @@
  * zostaje nietknięte. Zależy od klas klienta `floating-panel`,
  * `floating-panel__edge` i od id `main_text_output_msg_wrapper` (tekst gry).
  */
+import { GAME_ID, measure, type Measure } from "../../../shared/placement";
 import { computeRect, type Rect, type WindowPos } from "./windowPos";
 
+export { GAME_ID, measure };
+export type { Measure };
+
 export const PLACER_STYLE_ID = "atlas-domen-pos";
-export const GAME_ID = "main_text_output_msg_wrapper";
 const PANEL = ".floating-panel.floating-panel:has(.ad-root)";
-
-export interface Measure {
-  view: { width: number; height: number };
-  /** Okno gry; null, gdy klient go nie pokazuje. */
-  game: Rect | null;
-}
-
-export function measure(doc: Document): Measure {
-  const root = doc.documentElement;
-  const view = { width: root.clientWidth, height: root.clientHeight };
-  const el = doc.getElementById(GAME_ID);
-  const r = el?.getBoundingClientRect();
-  const game = r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
-  return { view, game };
-}
 
 /** Prostokąt okna albo null (tryb swobodny). Bez okna gry liczymy od strony. */
 export function targetRect(pos: WindowPos, m: Measure): Rect | null {
