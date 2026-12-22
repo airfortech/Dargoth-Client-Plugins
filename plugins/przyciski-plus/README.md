@@ -1,0 +1,66 @@
+# Przyciski+
+
+Panel własnych przycisków, taki jak w Mudlecie. Przycisk może:
+
+- wysłać komendę albo alias (to, co wpisałbyś w linii komend, także aliasy z okna Skrypty),
+- otworzyć okienko kategorii z przyciskami podzielonymi na sekcje.
+
+Dane zapisują się w tej przeglądarce (telefon i drugi komputer mają osobne).
+Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
+
+## Jak używać
+
+1. Menu → Wtyczki → **Przyciski+** otwiera okno ustawień.
+2. **Położenie panelu** (jak w Atlasie domen): względem okna gry (domyślnie, panel idzie
+   za oknem z tekstem gry) albo przeglądarki, wyrównanie siatką 3×3 (rogi, boki, środek),
+   odsunięcia w px lub %, schemat pokazuje, gdzie panel leży. Dalej: układ poziomy
+   lub pionowy, odstęp i szerokość (poziomo) albo wysokość (pionowo) ramki panelu
+   w px lub % okna odniesienia. Przyciski zawijają się w ramce do kolejnych rzędów
+   (poziomo) albo kolumn (pionowo). Domyślny kolor przycisków też ustawiasz tutaj.
+   Panel zawsze mieści się w oknie gry (albo przeglądarki): ramka jest najwyżej tak
+   duża, jak miejsce do przeciwnej krawędzi, odsunięcia nie wypychają go poza okno,
+   a w układzie pionowym ramka sama rośnie w dół, gdy kolumny nie mieszczą się w szerokości.
+3. **Przyciski główne**: nazwa, rodzaj (komenda/alias albo kategoria), kolor, kolejność ↑↓.
+4. **Kategorie**: tytuł okienka, sekcje i przyciski w sekcjach (każdy z kolorem).
+   Kolor wybierasz z kolorów motywu (pokazują się te, które aktualny motyw ma, np.
+   paleta Kuźni), ze stałej palety albo próbnikiem. Kolor z motywu zmienia się
+   razem z motywem. Kolor tekstu dobiera się sam do jasności tła.
+5. **Tryb edycji** (przełącznik w oknie ustawień): nad ramką pojawia się uchwyt
+   „✥ Przesuń panel” (zapamiętuje najbliższe wyrównanie i odsunięcia), a z boku
+   ramki uchwyt do zmiany jej szerokości (albo wysokości przy układzie pionowym).
+   Uchwyty leżą poza ramką, więc nie przestawiają przycisków. Przyciski przeciągasz
+   myszą, żeby zmienić kolejność; w okienkach kategorii w obrębie sekcji.
+   W trybie edycji kliknięcie niczego nie wysyła.
+6. **Eksport i import**: JSON do skopiowania lub pobrania. Import zastępuje
+   obecne przyciski (pyta „Na pewno?”) i odrzuca pliki w złym formacie bez zmian.
+
+Okienko kategorii otwiera się zawsze w tym samym miejscu przy panelu, po stronie
+wybranej w ustawieniach (pod, nad, z prawej albo z lewej). Pod/nad panelem przylega
+do jego lewej krawędzi (do prawej, gdy panel jest wyrównany do prawej), z boku do
+górnej (do dolnej, gdy panel jest na dole). Okienko nie nachodzi na panel: zwęża się
+(albo skraca) do miejsca po wybranej stronie, przyciski się zawijają, a nadmiar się
+przewija. Tylko gdy po wybranej stronie nie zmieści się nawet wąskie okienko (120 px
+szerokości, 80 px wysokości), otwiera się po przeciwnej stronie panelu. Otwarte jest jedno okienko naraz: otwarcie kategorii
+zamyka poprzednią. Klik przycisku w okienku ani klik poza nim go nie zamyka; zamyka
+je ✕ albo ponowny klik przycisku kategorii. Po przeładowaniu strony jest zamknięte.
+Przycisk kategorii bez wybranej (albo usuniętej) kategorii jest nieaktywny.
+
+## Uwagi techniczne
+
+- Okna klienta w niektórych motywach (Kuźnia) mają ciemną krawędź i widoczną ramkę kilka
+  pikseli w głąb. Plugin odczytuje jej grubość z motywu (`::after` okna klienta): odsunięcie
+  panelu „względem okna gry” liczy się od tej widocznej ramki, a okienko kategorii stoi tak,
+  żeby jego widoczna ramka była równo z przyciskami. W motywach bez takiej ramki nic się nie zmienia.
+- Okno gry plugin znajduje po id `main_text_output_msg_wrapper` (jak Atlas domen);
+  gdy klient go nie pokazuje, panel liczy położenie od przeglądarki. Kod położenia
+  jest wspólny z Atlasem: `my-plugins/shared/placement.ts`.
+- Starsze ustawienia (róg + marginesy) są przeliczane na wyrównanie względem przeglądarki.
+- Okienko kategorii używa klas okien klienta (`managed-panel`, `floating-panel`,
+  `managed-panel__header`, `managed-panel__title`), więc ramkę, płytę, nagłówek
+  i tytuł bierze z motywu, jak okno Atlasu. Tło treści jest takie jak panel boczny
+  Atlasu (`--popup-section-bg`).
+- Wygląd przycisków liczy się ze zmiennych motywu klienta (`--theme-*`, `--popup-*`),
+  więc zmienia się razem z motywem. Klient ma globalne `button { opacity: .75 }`;
+  plugin je nadpisuje, żeby przyciski były pełne. Jeśli autor klienta zmieni te
+  zmienne albo reguły, wygląd trzeba będzie poprawić.
+- Plik wymaga restartu `my-plugins/dev.mjs`, gdy dodajesz plugin po raz pierwszy.

@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createCategoryPopovers, effectiveSide, expandRect, popoverLimits, popoverPosition } from "../src/categoryPopover";
+import { createPanel } from "../src/panel";
+import { createStore } from "../src/store";
+
+const view = { left: 0, top: 0, width: 1000, height: 600 };
+
+describe("popoverPosition", () => {
+  const panel = { left: 10, top: 10, width: 400, height: 60 };
+  const size = { width: 300, height: 200 };
+  it("pod panelem, przy jego lewej krawędzi", () => {
+    expect(popoverPosition(panel, size, view, "below", false, false)).toEqual({ left: 10, top: 76 });
+  });
+  it("nad panelem", () => {
+    const low = { left: 10, top: 380, width: 400, height: 60 };
+    expect(popoverPosition(low, size, view, "above", false, false)).toEqual({ left: 10, top: 174 });
+  });
+  it("z prawej i z lewej, przy górnej krawędzi panelu", () => {
+    const col = { left: 400, top: 50, width: 90, height: 300 };
+    expect(popoverPosition(col, size, view, "right", false, false)).toEqual({ left: 496, top: 50 });
+    expect(popoverPosition(col, size, view, "left", false, false)).toEqual({ left: 94, top: 50 });
+  });
+  it("panel przy prawej (dolnej) krawędzi: okienko wyrównane do prawej (dolnej) krawędzi panelu", () => {
+    const right = { left: 590, top: 10, width: 400, height: 60 };
+    expect(popoverPosition(right, size, view, "below", true, false)).toEqual({ left: 690, top: 76 });
+    const bottom = { left: 400, top: 300, width: 90, height: 290 };
+    expect(popoverPosition(bottom, size, view, "left", false, true)).toEqual({ left: 94, top: 390 });
+  });
+  it("granice to okno gry: okienko dosunięte do jego krawędzi, nie do krawędzi przeglądarki", () => {
+    const game = { left: 300, top: 20, width: 500, height: 400 };
+    const p = popoverPosition({ left: 600, top: 30, width: 190, height: 200 }, size, game, "below", true, false);
+    expect(p).toEqual({ left: 490, top: 216 }); // dół okna gry: 20 + 400 - 200 - 4
+    const q = popoverPosition({ left: 310, top: 30, width: 190, height: 200 }, size, game, "left", false, false);
+    expect(q.left).toBe(304); // lewa krawędź okna gry + margines
+  });
+  it("popoverLimits: okienko ma tyle miejsca, ile jest po wybranej stronie panelu", () => {
+    const game = { left: 0, top: 0, width: 800, height: 500 };
+    const panel = { left: 640, top: 10, width: 150, height: 200 };
+    // z lewej: od lewej krawędzi okna (+4) do lewej krawędzi panelu (-6)
+    expect(popoverLimits(game, panel, "left", false, false)).toEqual({ maxWidth: 560, maxHeight: 500 - 10 - 4 });
+    const narrow = { left: 400, top: 10, width: 150, height: 200 };
+    expect(popoverLimits(game, narrow, "left", false, false).maxWidth).toBe(390);
+    expect(popoverLimits(game, narrow, "right", false, false).maxWidth).toBe(800 - 550 - 6 - 4);
+    expect(popoverLimits(game, narrow, "below", false, false)).toEqual({ maxWidth: 800 - 400 - 4, maxHeight: 500 - 210 - 6 - 4 });
+    expect(popoverLimits(game, { left: 10, top: 300, width: 300, height: 60 }, "above", false, false).maxHeight).toBe(300 - 6 - 4);
+  });
+  it("niskie okno gry: wysokość okienka liczona od górnej krawędzi panelu w dół, więc okienko nie jest podsuwane w górę", () => {
+    const game = { left: 0, top: 5, width: 800, height: 370 };
+    const panel = { left: 640, top: 12, width: 150, height: 200 };
+    const lim = popoverLimits(game, panel, "left", false, false);
+    expect(lim.maxHeight).toBe(5 + 370 - 12 - 4);
+    const p = popoverPosition(panel, { width: 500, height: lim.maxHeight }, game, "left", false, false);
+    expect(p.top).toBe(12);
+    // wyrównanie do dołu panelu: od dolnej krawędzi panelu w górę
+    expect(popoverLimits(game, panel, "right", false, true).maxHeight).toBe(212 - 5 - 4);
+    // pod panelem wyrównanym do prawej: szerokość od prawej krawędzi panelu w lewo (najwyżej 560)
+    expect(popoverLimits(game, { left: 100, top: 12, width: 200, height: 60 }, "below", true, false).maxWidth).toBe(300 - 4);
+  });
+  it("z lewej przy wąskim miejscu: okienko zwężone, prawą krawędzią przy panelu, bez nachodzenia", () => {
+    const game = { left: 0, top: 0, width: 800, height: 500 };
+    const panel = { left: 400, top: 10, width: 150, height: 200 };
+    const lim = popoverLimits(game, panel, "left", true, false);
+    const p = popoverPosition(panel, { width: lim.maxWidth, height: 300 }, game, "left", true, false);
+    expect(p.left + lim.maxWidth).toBe(panel.left - 6);
+  });
+  it("effectiveSide: wybrana strona, a przeciwna tylko gdy po wybranej nie zmieści się nawet najwęższe okienko", () => {
+    const game = { left: 0, top: 0, width: 800, height: 500 };
+    expect(effectiveSide(game, { left: 400, top: 10, width: 150, height: 200 }, "left")).toBe("left");
+    expect(effectiveSide(game, { left: 70, top: 10, width: 600, height: 40 }, "left")).toBe("right");
+    expect(effectiveSide(game, { left: 10, top: 450, width: 600, height: 40 }, "below")).toBe("above");
+    // brak miejsca po obu stronach: zostaje wybrana
+    expect(effectiveSide(game, { left: 60, top: 10, width: 680, height: 40 }, "left")).toBe("left");
+  });
+  it("górna krawędź okienka równo z górną krawędzią panelu, także gdy panel leży przy samej krawędzi okna", () => {
+    const game = { left: 0, top: 0, width: 800, height: 500 };
+    const panel = { left: 600, top: 1, width: 150, height: 200 };
+    expect(popoverPosition(panel, { width: 300, height: 200 }, game, "left", false, false).top).toBe(1);
+    const bottomPanel = { left: 600, top: 299, width: 150, height: 200 };
+    expect(popoverPosition(bottomPanel, { width: 300, height: 100 }, game, "left", false, true).top).toBe(399);
+    const leftPanel = { left: 2, top: 10, width: 400, height: 60 };
+    expect(popoverPosition(leftPanel, { width: 300, height: 100 }, game, "below", false, false).left).toBe(2);
+  });
+  it("z ramką motywu: okienko podniesione o ramkę, żeby jego widoczna ramka była równo z przyciskami", () => {
+    const game = { left: 0, top: 0, width: 800, height: 500 };
+    const panel = { left: 600, top: 9, width: 150, height: 200 };
+    const ex = expandRect(panel, 4);
+    expect(ex).toEqual({ left: 596, top: 5, width: 158, height: 208 });
+    const p = popoverPosition(ex, { width: 300, height: 200 }, game, "left", false, false);
+    expect(p.top + 4).toBe(panel.top);
+  });
+  it("strona nie przeskakuje, gdy brak miejsca: okienko tylko mieści się w oknie", () => {
+    const low = { left: 10, top: 500, width: 400, height: 60 };
+    expect(popoverPosition(low, size, view, "below", false, false)).toEqual({ left: 10, top: 396 });
+  });
+});
+
+const raw = {
+  buttons: [{ id: "b1", label: "Ziola", kind: "category", categoryId: "k1" }],
+  categories: [{ id: "k1", title: "Ziola", sections: [{ id: "s1", title: "HP", buttons: [{ id: "x", label: "Chivasso", command: " echo hp ", color: "#2e7d32" }, { id: "y", label: "Puste", command: "" }] }] }],
+};
+
+function setup() {
+  let saved: unknown = raw;
+  const store = createStore({ get: () => saved, set: (_k, v) => (saved = v) });
+  const run = vi.fn();
+  let pops: ReturnType<typeof createCategoryPopovers> | null = null;
+  const panel = createPanel(document, store, {
+    runCommand: run,
+    toggleCategory: (c, b) => pops?.toggle(c, b),
+    isCategoryOpen: (c) => pops?.isOpen(c) ?? false,
+    onLayout: () => pops?.reposition(),
+  });
+  pops = createCategoryPopovers(document, store, run, () => panel.refresh());
+  const mainBtn = () => document.querySelector<HTMLButtonElement>('#przyciski-plus-panel [data-id="b1"]')!;
+  const pop = () => document.querySelector<HTMLElement>(".pp-pop");
+  return { store, run, pops, panel, mainBtn, pop };
+}
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  document.head.innerHTML = "";
+});
+
+describe("okienka kategorii", () => {
+  it("klik przycisku kategorii otwiera własne okienko; ponowny klik je zamyka", () => {
+    const { mainBtn, pop } = setup();
+    mainBtn().click();
+    expect(pop()).not.toBeNull();
+    expect(pop()!.querySelector(".pp-pop-title")!.textContent).toBe("Ziola");
+    expect(mainBtn().getAttribute("aria-expanded")).toBe("true");
+    mainBtn().click();
+    expect(pop()).toBeNull();
+    expect(mainBtn().getAttribute("aria-expanded")).toBe("false");
+  });
+  it("klik przycisku w okienku wysyła komendę i nie zamyka okienka; pusta komenda nic nie robi", () => {
+    const { mainBtn, pop, run } = setup();
+    mainBtn().click();
+    const [hp, empty] = Array.from(pop()!.querySelectorAll<HTMLButtonElement>(".pp-btn"));
+    hp.click();
+    empty.click();
+    document.body.click(); // klik poza okienkiem
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith("echo hp");
+    expect(pop()).not.toBeNull();
+    expect(hp.style.getPropertyValue("--pp-bg")).toBe("#2e7d32");
+  });
+  it("okienko ma budowę okna klienta (ramka, nagłówek i tytuł z motywu), a treść przewija się pod nagłówkiem", () => {
+    const { mainBtn, pop } = setup();
+    mainBtn().click();
+    const p = pop()!;
+    expect(p.classList.contains("managed-panel")).toBe(true);
+    expect(p.classList.contains("floating-panel")).toBe(true);
+    const head = p.querySelector(":scope > .pp-pop-head")!;
+    expect(head.classList.contains("managed-panel__header")).toBe(true);
+    expect(head.querySelector(".managed-panel__title")!.textContent).toBe("Ziola");
+    const body = p.querySelector(":scope > .pp-pop-body")!;
+    expect(body.querySelectorAll(".pp-btn").length).toBe(2);
+  });
+  it("✕ zamyka okienko", () => {
+    const { mainBtn, pop } = setup();
+    mainBtn().click();
+    pop()!.querySelector<HTMLButtonElement>(".pp-pop-close")!.click();
+    expect(pop()).toBeNull();
+  });
+  it("usunięcie kategorii zamyka okienko, zmiana tytułu je odświeża", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.update((c) => ({ ...c, categories: c.categories.map((k) => ({ ...k, title: "Nowe" })) }));
+    expect(pop()!.querySelector(".pp-pop-title")!.textContent).toBe("Nowe");
+    store.update((c) => ({ ...c, categories: [] }));
+    expect(pop()).toBeNull();
+  });
+  it("w trybie edycji klik nie wysyła, a przeciąganie zmienia kolejność w sekcji", () => {
+    const { mainBtn, pop, run, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    const [a, b] = Array.from(pop()!.querySelectorAll<HTMLButtonElement>(".pp-btn"));
+    a.click();
+    expect(run).not.toHaveBeenCalled();
+    a.dispatchEvent(new Event("dragstart"));
+    b.dispatchEvent(new Event("drop"));
+    expect(store.get().categories[0].sections[0].buttons.map((x) => x.id)).toEqual(["y", "x"]);
+  });
+  it("sekcje bez przycisków się nie pokazują", () => {
+    const { mainBtn, pop, store } = setup();
+    store.update((c) => ({ ...c, categories: c.categories.map((k) => ({ ...k, sections: [...k.sections, { id: "pusta", title: "Pusta", buttons: [] }] })) }));
+    mainBtn().click();
+    expect(Array.from(pop()!.querySelectorAll(".pp-pop-sec-title")).map((t) => t.textContent)).toEqual(["HP"]);
+  });
+  it("otwarcie drugiej kategorii zamyka pierwszą", () => {
+    const { store, pops } = setup();
+    store.update((c) => ({
+      ...c,
+      buttons: [...c.buttons, { id: "b2", label: "Drugie", kind: "category", command: "", categoryId: "k2", color: "" }],
+      categories: [...c.categories, { id: "k2", title: "Drugie", sections: [] }],
+    }));
+    pops.toggle("k1", "b1");
+    pops.toggle("k2", "b2");
+    const pops2 = Array.from(document.querySelectorAll(".pp-pop .pp-pop-title")).map((t) => t.textContent);
+    expect(pops2).toEqual(["Drugie"]);
+    expect(pops.isOpen("k1")).toBe(false);
+    expect(document.querySelector<HTMLElement>('#przyciski-plus-panel [data-id="b1"]')!.getAttribute("aria-expanded")).toBe("false");
+  });
+  it("destroy usuwa warstwę okienek", () => {
+    const { pops } = setup();
+    pops.destroy();
+    expect(document.getElementById("przyciski-plus-popovers")).toBeNull();
+  });
+});
