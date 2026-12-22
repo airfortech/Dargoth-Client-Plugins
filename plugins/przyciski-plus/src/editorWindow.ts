@@ -1,7 +1,8 @@
 import type { PluginApi } from "@arkadia/plugin-types";
 import * as ops from "./editorOps";
 import { ANCHOR_ARROWS, ANCHOR_NAMES, offBounds, offsetLabels, type Anchor, type Measure, type Rect } from "../../../shared/placement";
-import { PALETTE, availableTokens, colorCss, resolveHex, THEME_TOKENS } from "./colors";
+import type { TextTone } from "./colors";
+import { createFields } from "./fields";
 import { refRect } from "./layout";
 import { POPUP_SIDES, maxBounds, type Config, type PanelSettings, type SizeUnit } from "./model";
 import { exportConfig, importConfig } from "./transfer";
@@ -18,22 +19,9 @@ export interface EditorEnv {
 export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv) {
   const { createElement: h, useState, useEffect } = api.ui.react;
   const { Check, Input, Button, Notice } = api.ui.components;
-  // Field wymaga `children` w propsach; dzieci podajemy argumentami h(), więc luźniejszy typ.
-  const Field = api.ui.components.Field as unknown as (p: { label?: string; hint?: string; children?: unknown }) => null;
+  const { Field, Text, ColorField } = createFields(api);
   const apply = (fn: (c: Config) => Config) => store.update(fn);
 
-  /** Pole tekstowe/liczbowe zatwierdzane po wyjściu z pola albo Enterem. */
-  function Text(p: { label?: string; value: string; onCommit: (v: string) => void; type?: string; width?: string; mono?: boolean }) {
-    const [text, setText] = useState(p.value);
-    useEffect(() => setText(p.value), [p.value]);
-    const commit = () => { if (text !== p.value) p.onCommit(text); };
-    return h(Field, { label: p.label }, h(Input, {
-      type: p.type ?? "text", value: text, mono: p.mono,
-      onChange: (e: { target: { value: string } }) => setText(e.target.value),
-      onBlur: commit,
-      onKeyDown: (e: { key: string }) => { if (e.key === "Enter") commit(); },
-    }));
-  }
   const Num = (p: { label: string; value: number; min: number; max: number; onCommit: (n: number) => void }) =>
     h(Text, { label: p.label, value: String(p.value), type: "number", onCommit: (v: string) => {
       const n = Number(v.replace(",", "."));
@@ -43,47 +31,6 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
     h(Field, { label: p.label }, h("select", { className: "popup-input popup-input--control", value: p.value, onChange: (e: { target: { value: string } }) => p.onChange(e.target.value) },
       ...p.options.map(([v, l]) => h("option", { key: v, value: v }, l))));
   const small = (label: string, onClick: () => void, variant: "ghost" | "secondary" | "danger" = "ghost") => h(Button, { variant, onClick }, label);
-
-  const readVar = (v: string) => getComputedStyle(document.body).getPropertyValue(v);
-  const colorName = (c: string): string => {
-    if (!c) return "Z motywu";
-    const t = THEME_TOKENS.find((x) => `theme:${x.id}` === c);
-    if (t) return t.label;
-    return PALETTE.find((x) => x.hex === c)?.label ?? c;
-  };
-
-  /** Wybór koloru: kolory z motywu (te, które motyw ma), stała paleta, własny kolor i „z motywu”. */
-  function ColorField(p: { label?: string; value: string; onChange: (v: string) => void; defaultLabel?: string }) {
-    const { useRef } = api.ui.react;
-    const [open, setOpen] = useState(false);
-    const box = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-      if (!open) return;
-      const down = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-      document.addEventListener("mousedown", down);
-      return () => document.removeEventListener("mousedown", down);
-    }, [open]);
-    const pick = (v: string) => { p.onChange(v); setOpen(false); };
-    const swatch = (value: string, title: string) =>
-      h("button", { key: value || "default", type: "button", className: `pp-sw${value === p.value ? " is-on" : ""}`, title, "aria-label": title,
-        style: { background: colorCss(value) ?? undefined }, onClick: () => pick(value) });
-    const tokens = availableTokens(readVar);
-    const hex = resolveHex(p.value, readVar) ?? "#808080";
-    return h(Field, { label: p.label },
-      h("div", { className: "pp-color", ref: box },
-        h("button", { type: "button", className: "popup-input popup-input--control pp-color-btn", "aria-expanded": open, onClick: () => setOpen(!open) },
-          h("span", { className: `pp-sw pp-sw--sm${p.value ? "" : " pp-sw--default"}`, style: { background: colorCss(p.value) ?? undefined } }),
-          h("span", { className: "pp-color-name" }, p.value ? colorName(p.value) : (p.defaultLabel ?? "Z motywu"))),
-        open && h("div", { className: "pp-palette", role: "dialog", "aria-label": "Wybór koloru" },
-          tokens.length > 0 && h("div", { className: "pp-palette-lbl" }, "Kolory motywu"),
-          tokens.length > 0 && h("div", { className: "pp-palette-row" }, ...tokens.map((t) => swatch(`theme:${t.id}`, t.label))),
-          h("div", { className: "pp-palette-lbl" }, "Paleta"),
-          h("div", { className: "pp-palette-row" }, ...PALETTE.map((c) => swatch(c.hex, c.label))),
-          h("div", { className: "pp-palette-foot" },
-            h("label", { className: "pp-palette-custom" }, "Własny:",
-              h("input", { type: "color", value: hex, onChange: (e: { target: { value: string } }) => p.onChange(e.target.value.toLowerCase()) })),
-            h(Button, { variant: "ghost", onClick: () => pick("") }, p.defaultLabel ?? "Z motywu")))));
-  }
 
   /** Pole liczbowe z listą jednostek (px / %); zmiana jednostki przelicza wartość, żeby panel nie skakał. */
   function NumUnit(p: { label: string; hint: string; value: number; unit: SizeUnit; bounds: { min: number; max: number }; full: number; onCommit: (n: number, unit: SizeUnit) => void }) {
@@ -159,7 +106,7 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
           h("select", { className: "popup-input popup-input--control", value: s.popupSide, onChange: (e: { target: { value: string } }) => set({ popupSide: e.target.value as PanelSettings["popupSide"] }) },
             ...POPUP_SIDES.map((x) => h("option", { key: x.value, value: x.value }, x.label)))),
         h("div", null)),
-      h(Check, { label: "Tryb edycji: przesuwanie panelu (✥), zmiana rozmiaru (uchwyt z boku) i przeciąganie przycisków", checked: store.editMode, onChange: (e: { target: { checked: boolean } }) => store.setEditMode(e.target.checked) }));
+      h(Check, { label: "Tryb edycji: dodawanie i zmiana przycisków (✎), sekcji i okienek, przesuwanie i rozmiar panelu", checked: store.editMode, onChange: (e: { target: { checked: boolean } }) => store.setEditMode(e.target.checked) }));
   }
 
   function MainButtons({ c }: { c: Config }) {
@@ -171,7 +118,8 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
         b.kind === "command"
           ? h(Text, { label: "Komenda lub alias", value: b.command, width: "200px", mono: true, onCommit: (v) => apply((x) => ops.patchMainButton(x, b.id, { command: v })) })
           : Sel({ label: "Kategoria", value: b.categoryId, options: [["", "(wybierz)"], ...c.categories.map((k) => [k.id, k.title || "(bez nazwy)"] as [string, string])], onChange: (v) => apply((x) => ops.patchMainButton(x, b.id, { categoryId: v })) }),
-        h(ColorField, { label: "Kolor", value: b.color, defaultLabel: "Domyślny", onChange: (v: string) => apply((x) => ops.patchMainButton(x, b.id, { color: v })) }),
+        h(ColorField, { label: "Kolor", value: b.color, defaultLabel: "Domyślny", onChange: (v: string) => apply((x) => ops.patchMainButton(x, b.id, { color: v })),
+          tone: b.textTone, onTone: (t: TextTone) => apply((x) => ops.patchMainButton(x, b.id, { textTone: t })) }),
         h("div", { className: "pp-actions" },
           small("↑", () => apply((x) => ops.moveMainButton(x, b.id, -1))),
           small("↓", () => apply((x) => ops.moveMainButton(x, b.id, 1))),
@@ -190,14 +138,15 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
             small("Usuń kategorię", () => apply((x) => ops.removeCategory(x, cat.id))))),
         ...cat.sections.map((sec) => h("div", { key: sec.id, className: "popup-stack" },
           h("div", { className: "pp-line pp-line--head" },
-            h(Text, { label: "Sekcja", value: sec.title, width: "180px", onCommit: (v) => apply((x) => ops.patchSection(x, cat.id, sec.id, v)) }),
+            h(Text, { label: "Sekcja", value: sec.title, placeholder: "Nazwa sekcji (opcjonalnie)", onCommit: (v) => apply((x) => ops.patchSection(x, cat.id, sec.id, v)) }),
             h("div", { className: "pp-actions" },
               small("Dodaj przycisk", () => apply((x) => ops.addCatButton(x, cat.id, sec.id))),
               small("Usuń sekcję", () => apply((x) => ops.removeSection(x, cat.id, sec.id))))),
           ...sec.buttons.map((b) => h("div", { key: b.id, className: "pp-line pp-line--main" },
             h(Text, { label: "Nazwa", value: b.label, width: "140px", onCommit: (v) => apply((x) => ops.patchCatButton(x, cat.id, sec.id, b.id, { label: v })) }),
             h(Text, { label: "Komenda lub alias", value: b.command, width: "220px", mono: true, onCommit: (v) => apply((x) => ops.patchCatButton(x, cat.id, sec.id, b.id, { command: v })) }),
-            h(ColorField, { label: "Kolor", value: b.color, defaultLabel: "Domyślny", onChange: (v: string) => apply((x) => ops.patchCatButton(x, cat.id, sec.id, b.id, { color: v })) }),
+            h(ColorField, { label: "Kolor", value: b.color, defaultLabel: "Domyślny", onChange: (v: string) => apply((x) => ops.patchCatButton(x, cat.id, sec.id, b.id, { color: v })),
+              tone: b.textTone, onTone: (t: TextTone) => apply((x) => ops.patchCatButton(x, cat.id, sec.id, b.id, { textTone: t })) }),
             h("div", { className: "pp-actions" },
               small("↑", () => apply((x) => ops.moveCatButton(x, cat.id, sec.id, b.id, -1))),
               small("↓", () => apply((x) => ops.moveCatButton(x, cat.id, sec.id, b.id, 1))),

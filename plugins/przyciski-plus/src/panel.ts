@@ -1,7 +1,10 @@
 import { GAME_ID, anchorCol, anchorRow, measure } from "../../../shared/placement";
-import { buttonVars, type VarReader } from "./colors";
+import { buttonVars, type TextTone, type VarReader } from "./colors";
 import { anchorFromRect, fitFrame, frameLimits, frameOf, panelStyle, refRect, sizeFromPx, type PanelMeasure } from "./layout";
 import { PANEL_CSS, PANEL_ID, PANEL_STYLE_ID } from "./panelCss";
+import type { EditTarget } from "./buttonEditor";
+import { addMainButton } from "./editorOps";
+import { newId } from "./model";
 import { moveItem } from "./reorder";
 import type { Store } from "./store";
 
@@ -13,13 +16,43 @@ export interface PanelActions {
   isCategoryOpen(categoryId: string): boolean;
   /** Panel się przerysował albo przesunął (okienka kategorii idą za przyciskami). */
   onLayout?(): void;
+  /** Tryb edycji: otwiera formularz przycisku. */
+  editButton(t: EditTarget): void;
+  /** Prawy klik na przycisku: menu przy kursorze. */
+  buttonMenu?(t: EditTarget, x: number, y: number): void;
+}
+
+/** Prawy klik: własne menu zamiast menu przeglądarki. */
+export function onContextMenu(el: HTMLElement, open: ((x: number, y: number) => void) | undefined): void {
+  if (!open) return;
+  el.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    open(e.clientX, e.clientY);
+  });
+}
+
+/** Znaczek ✎ w rogu przycisku (tryb edycji): klik otwiera formularz zamiast działania przycisku. */
+export function addPen(doc: Document, btn: HTMLElement, onEdit: () => void): void {
+  const pen = doc.createElement("span");
+  pen.className = "pp-pen";
+  pen.textContent = "✎";
+  pen.title = "Edytuj przycisk";
+  pen.setAttribute("role", "button");
+  pen.setAttribute("aria-label", "Edytuj przycisk");
+  pen.addEventListener("click", (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    onEdit();
+  });
+  btn.appendChild(pen);
 }
 
 /** Ustawia zmienne koloru przycisku (albo je czyści). */
-export function applyButtonColor(el: HTMLElement, colors: string[], readVar: VarReader): void {
+export function applyButtonColor(el: HTMLElement, colors: string[], readVar: VarReader, tone: TextTone = ""): void {
   el.style.removeProperty("--pp-bg");
   el.style.removeProperty("--pp-fg");
-  for (const [k, v] of Object.entries(buttonVars(colors, readVar))) el.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(buttonVars(colors, readVar, tone))) el.style.setProperty(k, v);
 }
 
 export const themeReader = (doc: Document): VarReader => {
@@ -44,9 +77,15 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
   let dragging = false;
 
   const placeHandle = () => {
-    // Uchwyt nad ramką; gdy nad nią nie ma miejsca, pod nią.
-    const handle = root.querySelector(".pp-handle");
-    if (handle) handle.classList.toggle("pp-below", root.getBoundingClientRect().top < 30);
+    // Pasek narzędzi nad ramką; gdy nad nią nie ma miejsca, pod nią.
+    const handle = root.querySelector(".pp-toolbar");
+    if (!handle) return;
+    const below = root.getBoundingClientRect().top < 30;
+    handle.classList.toggle("pp-below", below);
+    // Uchwyt wysokości (układ pionowy) po tej samej stronie co pasek: pasek odsuwa się od niego.
+    const grip = root.querySelector(".pp-grip--y");
+    const sameSide = !!grip && grip.classList.contains(below ? "pp-end" : "pp-start");
+    handle.classList.toggle("pp-clear-grip", sameSide);
   };
 
   /** Pomiar strony z grubością widocznej ramki okien motywu. */
@@ -97,10 +136,34 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     });
   };
 
+  const makeToolbar = (): HTMLElement => {
+    const bar = doc.createElement("div");
+    bar.className = "pp-toolbar";
+    const tool = (label: string, title: string, onClick: () => void) => {
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.className = "pp-tool";
+      b.textContent = label;
+      b.title = title;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    bar.append(
+      makeHandle(),
+      tool("+ Przycisk", "Dodaj przycisk na końcu panelu", () => {
+        const id = newId();
+        store.update((c) => addMainButton(c, id));
+        actions.editButton({ kind: "main", id });
+      }),
+      tool("Gotowe", "Zakończ tryb edycji", () => store.setEditMode(false)),
+    );
+    return bar;
+  };
+
   const makeHandle = (): HTMLElement => {
     const handle = doc.createElement("span");
-    handle.className = "pp-handle";
-    handle.textContent = "✥ Przesuń panel";
+    handle.className = "pp-tool pp-move";
+    handle.textContent = "✥ Przesuń";
     handle.title = "Przeciągnij, żeby przesunąć panel";
     pointerDrag(handle, () => {
       const r = root.getBoundingClientRect();
@@ -163,7 +226,7 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     if (edit) root.setAttribute("data-edit", "");
     else root.removeAttribute("data-edit");
 
-    if (edit) root.append(makeHandle(), makeGrip());
+    if (edit) root.append(makeToolbar(), makeGrip());
     if (config.buttons.length === 0 && edit) {
       const hint = doc.createElement("span");
       hint.className = "pp-hint";
@@ -177,14 +240,15 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
       el.className = "pp-btn";
       el.textContent = b.label || "(bez nazwy)";
       el.dataset.id = b.id;
-      applyButtonColor(el, [b.color, config.settings.buttonColor], read);
+      applyButtonColor(el, [b.color, config.settings.buttonColor], read, b.textTone);
       const category = b.kind === "category" ? config.categories.find((c) => c.id === b.categoryId) : undefined;
       if (b.kind === "category" && !category) el.disabled = true;
       if (category) el.setAttribute("aria-expanded", String(actions.isCategoryOpen(category.id)));
       if (b.kind === "command") el.title = b.command;
 
       el.addEventListener("click", () => {
-        if (store.editMode) return;
+        // W trybie edycji przycisk kategorii otwiera okienko (żeby edytować jego zawartość), komenda nic nie wysyła.
+        if (store.editMode && b.kind !== "category") return;
         if (b.kind === "category") {
           if (category) actions.toggleCategory(category.id, b.id);
           return;
@@ -193,7 +257,9 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
         if (cmd) actions.runCommand(cmd);
       });
 
+      onContextMenu(el, actions.buttonMenu && ((x, y) => actions.buttonMenu!({ kind: "main", id: b.id }, x, y)));
       if (edit) {
+        addPen(doc, el, () => actions.editButton({ kind: "main", id: b.id }));
         el.draggable = true;
         el.addEventListener("dragstart", (e) => {
           dragFrom = i;

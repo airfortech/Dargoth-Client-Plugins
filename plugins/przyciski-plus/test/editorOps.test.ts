@@ -38,4 +38,48 @@ describe("editorOps", () => {
     expect(c.buttons[0].id).toBe(first);
     expect(ops.moveMainButton(c, "brak", 1)).toBe(c);
   });
+  it("dodawanie z podanym id (formularz otwiera się dla nowego przycisku/kategorii)", () => {
+    let c = ops.addMainButton(DEFAULT_CONFIG, "nowy-1");
+    expect(c.buttons[0].id).toBe("nowy-1");
+    c = ops.addCategory(c, "kat-1");
+    expect(c.categories[0].id).toBe("kat-1");
+    const sec = c.categories[0].sections[0].id;
+    c = ops.addCatButton(c, "kat-1", sec, "btn-1");
+    expect(c.categories[0].sections[0].buttons[0].id).toBe("btn-1");
+  });
+  it("przenoszenie przycisku między sekcjami", () => {
+    let c = ops.addCategory(DEFAULT_CONFIG, "k");
+    c = ops.addSection(c, "k");
+    const [s1, s2] = c.categories[0].sections.map((s) => s.id);
+    c = ops.addCatButton(c, "k", s1, "a");
+    c = ops.addCatButton(c, "k", s1, "b");
+    c = ops.addCatButton(c, "k", s2, "x");
+    c = ops.moveCatButtonTo(c, "k", s1, 0, s2, 0);
+    expect(c.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["b"]);
+    expect(c.categories[0].sections[1].buttons.map((b) => b.id)).toEqual(["a", "x"]);
+    // na koniec sekcji (indeks poza zakresem)
+    c = ops.moveCatButtonTo(c, "k", s2, 0, s1, 99);
+    expect(c.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["b", "a"]);
+    // w tej samej sekcji
+    c = ops.moveCatButtonTo(c, "k", s1, 0, s1, 1);
+    expect(c.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["a", "b"]);
+    // zły indeks: bez zmian
+    expect(ops.moveCatButtonTo(c, "k", s1, 9, s2, 0)).toBe(c);
+  });
+  it("wstawianie przycisku obok (zaraz za wskazanym)", () => {
+    let c = ops.addMainButton(ops.addMainButton(DEFAULT_CONFIG, "a"), "b");
+    c = ops.insertMainButtonAfter(c, "a", "n");
+    expect(c.buttons.map((b) => b.id)).toEqual(["a", "n", "b"]);
+    c = ops.insertMainButtonAfter(c, "brak", "z");
+    expect(c.buttons.at(-1)!.id).toBe("z");
+    let k = ops.addCategory(DEFAULT_CONFIG, "k");
+    const s = k.categories[0].sections[0].id;
+    k = ops.addCatButton(ops.addCatButton(k, "k", s, "x"), "k", s, "y");
+    k = ops.insertCatButtonAfter(k, "k", s, "x", "m");
+    expect(k.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["x", "m", "y"]);
+  });
+  it("nowa sekcja nie ma nazwy (tylko podpowiedź w polu)", () => {
+    const c = ops.addSection(ops.addCategory(DEFAULT_CONFIG, "k"), "k");
+    expect(c.categories[0].sections.map((s) => s.title)).toEqual(["", ""]);
+  });
 });

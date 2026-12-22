@@ -24,14 +24,31 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
 4. **Kategorie**: tytuł okienka, sekcje i przyciski w sekcjach (każdy z kolorem).
    Kolor wybierasz z kolorów motywu (pokazują się te, które aktualny motyw ma, np.
    paleta Kuźni), ze stałej palety albo próbnikiem. Kolor z motywu zmienia się
-   razem z motywem. Kolor tekstu dobiera się sam do jasności tła.
-5. **Tryb edycji** (przełącznik w oknie ustawień): nad ramką pojawia się uchwyt
-   „✥ Przesuń panel” (zapamiętuje najbliższe wyrównanie i odsunięcia), a z boku
-   ramki uchwyt do zmiany jej szerokości (albo wysokości przy układzie pionowym).
-   Uchwyty leżą poza ramką, więc nie przestawiają przycisków. Przyciski przeciągasz
-   myszą, żeby zmienić kolejność; w okienkach kategorii w obrębie sekcji.
-   W trybie edycji kliknięcie niczego nie wysyła.
-6. **Eksport i import**: JSON do skopiowania lub pobrania. Import zastępuje
+   razem z motywem. Obramowanie jest jak na przyciskach motywu. Tekst jest jasny (kolor
+   tekstu motywu) albo ciemny (przyciemniony kolor przycisku, np. ciemny brąz na beżu).
+   Automat wybiera ciemny tylko wtedy, gdy jest wyraźnie czytelniejszy (jasne kolory),
+   a w wyborze koloru możesz ustawić „Tekst: Auto / Jasny / Ciemny” dla każdego przycisku.
+5. **Tryb edycji** (Menu → Wtyczki → „Tryb edycji przycisków” albo przełącznik w oknie
+   Przyciski+): wszystko zmieniasz bezpośrednio na panelu i w okienkach.
+   - Nad ramką (albo pod nią, gdy nad nią brak miejsca) jest pasek: „✥ Przesuń”
+     (przeciągnij, żeby przesunąć panel), „+ Przycisk” i „Gotowe” (koniec edycji).
+     Z boku ramki uchwyt zmienia jej szerokość (albo wysokość przy układzie pionowym).
+     Pasek i uchwyt leżą poza ramką, więc nie przestawiają przycisków.
+   - Znaczek ✎ w rogu przycisku otwiera formularz przy przycisku: nazwa, rodzaj
+     (komenda/alias albo kategoria, także „+ nowa kategoria”), komenda, kolor i „Usuń
+     przycisk”. Zmiany działają od razu; formularz zamyka ✕, Esc albo „Gotowe”.
+   - Przycisk kategorii otwiera okienko także w trybie edycji. Tam tytuł okienka i tytuły
+     sekcji zmieniasz w polach, „+” dodaje przycisk w sekcji, „✕” usuwa sekcję,
+     „+ Sekcja” dodaje nową. Przyciski mają ten sam znaczek ✎.
+   - Przyciski przeciągasz myszą: na panelu i w okienkach, także między sekcjami
+     (upuść na przycisk albo na pusty obszar sekcji).
+   - W trybie edycji kliknięcie przycisku komendy niczego nie wysyła. Usuwanie działa
+     od razu, bez pytania; kopią zapasową jest eksport.
+6. **Menu pod prawym kliknięciem** na przycisku (panelu albo okienka kategorii), także
+   bez trybu edycji: „Edytuj przycisk” (ten sam formularz co ✎), „Dodaj przycisk obok”
+   (w okienku: w tej samej sekcji), „Usuń przycisk”, „Włącz/Wyłącz tryb edycji”
+   i „Ustawienia Przyciski+”. Menu zamyka wybór, klik poza nim albo Esc.
+7. **Eksport i import**: JSON do skopiowania lub pobrania. Import zastępuje
    obecne przyciski (pyta „Na pewno?”) i odrzuca pliki w złym formacie bez zmian.
 
 Okienko kategorii otwiera się zawsze w tym samym miejscu przy panelu, po stronie

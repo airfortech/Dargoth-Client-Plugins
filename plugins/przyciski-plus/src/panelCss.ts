@@ -13,14 +13,17 @@ const BTN = `
   opacity: 1;
   box-sizing: border-box; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: 4px 12px; border-radius: 4px; font: inherit; font-size: 13px; line-height: 1.3; cursor: pointer;
-  color: var(--pp-fg, var(--popup-text));
+  /* Tekst i obramowanie jak przyciski motywu (popup-btn): bez koloru przygaszony tekst
+     motywu; z kolorem jasny albo ciemny tekst motywu (--pp-fg). */
+  color: var(--pp-fg, var(--popup-text-medium, var(--popup-text)));
   background: linear-gradient(rgba(255,255,255,.10), rgba(0,0,0,.20)),
     var(--pp-bg, color-mix(in srgb, var(--theme-ground, #161a24), var(--theme-text, #f1f5f9) 14%));
-  border: 1px solid color-mix(in srgb, var(--pp-bg, var(--theme-accent, #6da7da)) 55%, #000 45%);
+  border: 1px solid var(--popup-border-control, color-mix(in srgb, var(--theme-accent, #6da7da) 40%, transparent));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.5);
   text-shadow: 0 1px 1px rgba(0,0,0,.35);
 `;
-const BTN_HOVER = `filter: brightness(1.15); border-color: var(--theme-accent, #6da7da);`;
+const BTN_HOVER = `filter: brightness(1.15); color: var(--pp-fg, var(--popup-text-strong, var(--popup-text)));
+  border-color: var(--control-rim-hover, var(--popup-accent-border, var(--theme-accent, #6da7da)));`;
 const BTN_ACTIVE = `filter: brightness(.92); transform: translateY(1px);`;
 
 export const PANEL_CSS = `
@@ -37,14 +40,16 @@ export const PANEL_CSS = `
 #${PANEL_ID} .pp-hint { font-size: 12px; opacity: .75; padding: 2px 6px; color: var(--popup-text); }
 
 /* Uchwyty trybu edycji leżą poza ramką (position: absolute), więc nie przestawiają przycisków. */
-#${PANEL_ID} .pp-handle, #${PANEL_ID} .pp-grip {
-  position: absolute; box-sizing: border-box; user-select: none; touch-action: none; z-index: 1;
+#${PANEL_ID} .pp-toolbar, #${PANEL_ID} .pp-grip { position: absolute; box-sizing: border-box; user-select: none; touch-action: none; z-index: 1; }
+#${PANEL_ID} .pp-toolbar { left: -4px; bottom: calc(100% + 6px); display: flex; gap: 4px; white-space: nowrap; }
+#${PANEL_ID} .pp-toolbar.pp-below { bottom: auto; top: calc(100% + 6px); }
+#${PANEL_ID} .pp-toolbar.pp-clear-grip { bottom: calc(100% + 16px); }
+#${PANEL_ID} .pp-toolbar.pp-below.pp-clear-grip { bottom: auto; top: calc(100% + 16px); }
+#${PANEL_ID} .pp-move { cursor: move; touch-action: none; }
+#${PANEL_ID} .pp-grip {
   background: color-mix(in srgb, var(--theme-ground, #161a24), var(--theme-accent, #6da7da) 35%);
-  border: 1px solid var(--theme-accent, #6da7da); color: var(--theme-text, #f1f5f9);
-  box-shadow: 0 1px 3px rgba(0,0,0,.6);
+  border: 1px solid var(--theme-accent, #6da7da); box-shadow: 0 1px 3px rgba(0,0,0,.6);
 }
-#${PANEL_ID} .pp-handle { left: -4px; bottom: calc(100% + 6px); padding: 1px 8px; border-radius: 4px 4px 0 0; font-size: 12px; line-height: 18px; cursor: move; white-space: nowrap; }
-#${PANEL_ID} .pp-handle.pp-below { bottom: auto; top: calc(100% + 6px); border-radius: 0 0 4px 4px; }
 #${PANEL_ID} .pp-grip { border-radius: 3px; }
 #${PANEL_ID} .pp-grip--x { top: 50%; width: 8px; height: 28px; margin-top: -14px; cursor: ew-resize; }
 #${PANEL_ID} .pp-grip--x.pp-end { left: calc(100% + 4px); }
@@ -52,6 +57,26 @@ export const PANEL_CSS = `
 #${PANEL_ID} .pp-grip--y { left: 50%; width: 28px; height: 8px; margin-left: -14px; cursor: ns-resize; }
 #${PANEL_ID} .pp-grip--y.pp-end { top: calc(100% + 4px); }
 #${PANEL_ID} .pp-grip--y.pp-start { bottom: calc(100% + 4px); }
+
+/* Narzędzia trybu edycji (pasek panelu, przyciski sekcji w okienku). */
+#${PANEL_ID} .pp-tool, #${POPOVERS_ID} .pp-tool {
+  all: unset; opacity: 1; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  height: 22px; padding: 0 8px; border-radius: 4px; font-size: 12px; line-height: 1; white-space: nowrap;
+  color: var(--theme-text, #f1f5f9); background: color-mix(in srgb, var(--theme-ground, #161a24), var(--theme-accent, #6da7da) 35%);
+  border: 1px solid var(--theme-accent, #6da7da); box-shadow: 0 1px 3px rgba(0,0,0,.6);
+}
+#${PANEL_ID} .pp-tool:hover, #${POPOVERS_ID} .pp-tool:hover { filter: brightness(1.2); }
+#${PANEL_ID} .pp-move { cursor: move; }
+/* Znaczek ✎ w rogu przycisku (tryb edycji). */
+#${PANEL_ID} .pp-btn, #${POPOVERS_ID} .pp-btn { position: relative; }
+#${PANEL_ID}[data-edit] .pp-btn, #${POPOVERS_ID}[data-edit] .pp-btn { padding-right: 24px; }
+.pp-pen {
+  position: absolute; top: 50%; right: 3px; width: 18px; height: 18px; margin-top: -9px; display: grid; place-items: center;
+  border-radius: 3px; font-size: 11px; line-height: 1; cursor: pointer; text-shadow: none;
+  color: var(--theme-text, #f1f5f9); background: color-mix(in srgb, var(--theme-ground, #161a24) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #6da7da) 70%, transparent);
+}
+.pp-pen:hover { background: var(--theme-accent, #6da7da); color: var(--theme-ground, #161a24); }
 
 /* Okienka kategorii przy przyciskach. */
 #${POPOVERS_ID} { position: fixed; inset: 0; z-index: 901; pointer-events: none; }
@@ -77,8 +102,40 @@ body.theme-forged #${POPOVERS_ID} .pp-pop-body { margin: 0 5px 5px; border-radiu
 #${POPOVERS_ID} .pp-pop-sec { display: flex; flex-direction: column; gap: 4px; }
 #${POPOVERS_ID} .pp-pop-sec-title { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--popup-text-subtle); }
 #${POPOVERS_ID} .pp-pop-row { display: flex; flex-wrap: wrap; gap: 4px; }
+#${POPOVERS_ID} .pp-pop-sec-head { display: flex; align-items: center; gap: 4px; }
+#${POPOVERS_ID} .pp-pop-sec-input, #${POPOVERS_ID} .pp-pop-title-input { flex: 1 1 auto; min-width: 0; height: 24px; font-size: 12px; box-sizing: border-box; }
+#${POPOVERS_ID} .pp-pop-title-input { position: relative; z-index: 4; }
+#${POPOVERS_ID}[data-edit] .pp-pop-row { min-height: 26px; border: 1px dashed color-mix(in srgb, var(--theme-accent, #6da7da) 35%, transparent); border-radius: 4px; padding: 2px; }
+#${POPOVERS_ID} .pp-sec-new { align-self: flex-start; }
+/* Menu pod prawym kliknięciem: kolory okien motywu. */
+#${POPOVERS_ID} .pp-menu {
+  position: fixed; pointer-events: auto; z-index: 3; min-width: 180px; box-sizing: border-box; padding: 4px;
+  display: flex; flex-direction: column; border-radius: 6px;
+  background: var(--theme-ground, #161a24); color: var(--popup-text);
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #6da7da) 55%, transparent);
+  box-shadow: 0 6px 20px rgba(0,0,0,.6);
+}
+#${POPOVERS_ID} .pp-menu-item {
+  all: unset; opacity: 1; box-sizing: border-box; cursor: pointer; padding: 6px 10px; border-radius: 4px;
+  font-size: 13px; line-height: 1.2; white-space: nowrap; color: var(--popup-text);
+}
+#${POPOVERS_ID} .pp-menu-item:hover, #${POPOVERS_ID} .pp-menu-item:focus-visible { background: color-mix(in srgb, var(--theme-accent, #6da7da) 22%, transparent); }
+#${POPOVERS_ID} .pp-menu-item.is-danger { color: var(--theme-danger, #de5555); }
+#${POPOVERS_ID} .pp-menu-item.is-danger:hover { background: color-mix(in srgb, var(--theme-danger, #de5555) 22%, transparent); }
+/* Formularz przycisku (tryb edycji): okno w stylu okien klienta, nad okienkami kategorii. */
+#${POPOVERS_ID} .pp-edit { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: 2; width: 290px; min-height: 0; overflow: visible; }
+#${POPOVERS_ID} .pp-edit-body {
+  padding: 10px 12px 12px; overflow: visible;
+  background: linear-gradient(180deg, var(--popup-section-bg), color-mix(in srgb, var(--popup-bg) 96%, black));
+}
+body.theme-forged #${POPOVERS_ID} .pp-edit-body { margin: 0 5px 5px; border-radius: 0 0 4px 4px; }
+#${POPOVERS_ID} .pp-edit-form { display: flex; flex-direction: column; gap: 8px; }
+#${POPOVERS_ID} .pp-edit-form .popup-input { width: 100%; box-sizing: border-box; }
+#${POPOVERS_ID} .pp-edit-foot { display: flex; justify-content: flex-end; }
 #${POPOVERS_ID} .pp-pop-empty { font-size: 12px; font-style: italic; color: var(--popup-text-subtle); }
 #${POPOVERS_ID} .pp-btn { ${BTN} }
+/* W okienkach kategorii obramowanie tylko po najechaniu (szerokość zostaje, więc nic nie skacze). */
+#${POPOVERS_ID} .pp-btn { border-color: transparent; }
 #${POPOVERS_ID} .pp-btn:hover { ${BTN_HOVER} }
 #${POPOVERS_ID} .pp-btn:active { ${BTN_ACTIVE} }
 #${POPOVERS_ID}[data-edit] .pp-btn { cursor: grab; }

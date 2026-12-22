@@ -105,16 +105,19 @@ function setup() {
   const store = createStore({ get: () => saved, set: (_k, v) => (saved = v) });
   const run = vi.fn();
   let pops: ReturnType<typeof createCategoryPopovers> | null = null;
+  const edit = vi.fn();
   const panel = createPanel(document, store, {
     runCommand: run,
     toggleCategory: (c, b) => pops?.toggle(c, b),
     isCategoryOpen: (c) => pops?.isOpen(c) ?? false,
     onLayout: () => pops?.reposition(),
+    editButton: edit,
   });
-  pops = createCategoryPopovers(document, store, run, () => panel.refresh());
+  const menu = vi.fn();
+  pops = createCategoryPopovers(document, store, run, () => panel.refresh(), edit, menu);
   const mainBtn = () => document.querySelector<HTMLButtonElement>('#przyciski-plus-panel [data-id="b1"]')!;
   const pop = () => document.querySelector<HTMLElement>(".pp-pop");
-  return { store, run, pops, panel, mainBtn, pop };
+  return { store, run, pops, panel, mainBtn, pop, edit, menu };
 }
 
 afterEach(() => {
@@ -192,7 +195,7 @@ describe("okienka kategorii", () => {
     const { store, pops } = setup();
     store.update((c) => ({
       ...c,
-      buttons: [...c.buttons, { id: "b2", label: "Drugie", kind: "category", command: "", categoryId: "k2", color: "" }],
+      buttons: [...c.buttons, { id: "b2", label: "Drugie", kind: "category", command: "", categoryId: "k2", color: "", textTone: "" }],
       categories: [...c.categories, { id: "k2", title: "Drugie", sections: [] }],
     }));
     pops.toggle("k1", "b1");
@@ -201,6 +204,73 @@ describe("okienka kategorii", () => {
     expect(pops2).toEqual(["Drugie"]);
     expect(pops.isOpen("k1")).toBe(false);
     expect(document.querySelector<HTMLElement>('#przyciski-plus-panel [data-id="b1"]')!.getAttribute("aria-expanded")).toBe("false");
+  });
+  it("tryb edycji: zmiana tytułu okienka i sekcji w polach tekstowych", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    const title = pop()!.querySelector<HTMLInputElement>(".pp-pop-head input.pp-pop-title-input")!;
+    title.value = "Zielarstwo";
+    title.dispatchEvent(new Event("change"));
+    expect(store.get().categories[0].title).toBe("Zielarstwo");
+    const sec = pop()!.querySelector<HTMLInputElement>(".pp-pop-sec input.pp-pop-sec-input")!;
+    expect(sec.placeholder).toBe("Nazwa sekcji (opcjonalnie)");
+    sec.value = "Życie";
+    sec.dispatchEvent(new Event("change"));
+    expect(store.get().categories[0].sections[0].title).toBe("Życie");
+  });
+  it("tryb edycji: + w sekcji dodaje przycisk i otwiera formularz, ✕ usuwa sekcję, „+ Sekcja” dodaje sekcję", () => {
+    const { mainBtn, pop, store, edit } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    pop()!.querySelector<HTMLButtonElement>(".pp-pop-sec .pp-sec-add")!.click();
+    const btns = store.get().categories[0].sections[0].buttons;
+    expect(btns.length).toBe(3);
+    expect(edit).toHaveBeenCalledWith({ kind: "cat", catId: "k1", secId: "s1", id: btns[2].id });
+    Array.from(pop()!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "+ Sekcja")!.click();
+    expect(store.get().categories[0].sections.length).toBe(2);
+    // nowa, pusta sekcja jest widoczna w trybie edycji
+    expect(pop()!.querySelectorAll(".pp-pop-sec").length).toBe(2);
+    pop()!.querySelectorAll<HTMLButtonElement>(".pp-pop-sec .pp-sec-del")[1].click();
+    expect(store.get().categories[0].sections.length).toBe(1);
+  });
+  it("tryb edycji: ✎ na przycisku w okienku otwiera jego formularz", () => {
+    const { mainBtn, pop, store, edit } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"] .pp-pen')!.click();
+    expect(edit).toHaveBeenCalledWith({ kind: "cat", catId: "k1", secId: "s1", id: "x" });
+  });
+  it("tryb edycji: przeciąganie do innej sekcji (na przycisk albo na pusty obszar sekcji)", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    Array.from(pop()!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "+ Sekcja")!.click();
+    const rows = () => pop()!.querySelectorAll<HTMLElement>(".pp-pop-row");
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("dragstart"));
+    rows()[1].dispatchEvent(new Event("drop"));
+    const secs = store.get().categories[0].sections;
+    expect(secs[0].buttons.map((b) => b.id)).toEqual(["y"]);
+    expect(secs[1].buttons.map((b) => b.id)).toEqual(["x"]);
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="y"]')!.dispatchEvent(new Event("dragstart"));
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("drop"));
+    expect(store.get().categories[0].sections[1].buttons.map((b) => b.id)).toEqual(["y", "x"]);
+  });
+  it("zmiana motywu odświeża otwarte okienko (kolory tekstu liczone dla nowego motywu)", () => {
+    const { mainBtn, pop, pops } = setup();
+    mainBtn().click();
+    const before = pop()!.querySelector(".pp-btn")!;
+    document.body.className = "theme-inny";
+    pops.reposition();
+    expect(pop()!.querySelector(".pp-btn")).not.toBe(before);
+  });
+  it("prawy klik na przycisku w okienku otwiera menu z celem w sekcji", () => {
+    const { mainBtn, pop, menu } = setup();
+    mainBtn().click();
+    const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 });
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="y"]')!.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(menu).toHaveBeenCalledWith({ kind: "cat", catId: "k1", secId: "s1", id: "y" }, 5, 6);
   });
   it("destroy usuwa warstwę okienek", () => {
     const { pops } = setup();

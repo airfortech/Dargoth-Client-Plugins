@@ -1,6 +1,6 @@
 export const CONFIG_VERSION = 1;
 
-import { sanitizeColor } from "./colors";
+import { sanitizeColor, type TextTone } from "./colors";
 import { anchorOf, offBounds, type Anchor, type SizeUnit } from "../../../shared/placement";
 
 export type { Anchor, SizeUnit };
@@ -39,12 +39,15 @@ export interface MainButton {
   command: string;
   categoryId: string;
   color: string;
+  /** Kolor tekstu: "" automatycznie, albo ręcznie jasny/ciemny. */
+  textTone: TextTone;
 }
 export interface CatButton {
   id: string;
   label: string;
   command: string;
   color: string;
+  textTone: TextTone;
 }
 export interface Section {
   id: string;
@@ -96,6 +99,7 @@ const numU = (v: unknown, min: number, max: number, def: number, u: SizeUnit): n
   const k = u === "%" ? 10 : 1;
   return Math.min(max, Math.max(min, Math.round(v * k) / k));
 };
+const tone = (v: unknown): TextTone => (v === "light" || v === "dark" ? v : "");
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 const num = (v: unknown, min: number, max: number, def: number): number =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : def;
@@ -156,6 +160,7 @@ export function sanitizeConfig(raw: unknown): Config {
       command: text(o.command, 500),
       categoryId: text(o.categoryId, 40),
       color: sanitizeColor(o.color),
+      textTone: tone(o.textTone),
     };
   });
   const catIds = new Set<string>();
@@ -172,7 +177,7 @@ export function sanitizeConfig(raw: unknown): Config {
           title: text(so.title, 80),
           buttons: arr(so.buttons).map((b) => {
             const bo = obj(b);
-            return { id: uniqueId(bo.id, innerIds), label: text(bo.label, 80), command: text(bo.command, 500), color: sanitizeColor(bo.color) };
+            return { id: uniqueId(bo.id, innerIds), label: text(bo.label, 80), command: text(bo.command, 500), color: sanitizeColor(bo.color), textTone: tone(bo.textTone) };
           }),
         };
       }),

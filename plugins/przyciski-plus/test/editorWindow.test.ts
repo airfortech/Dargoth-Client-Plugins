@@ -68,4 +68,17 @@ describe("okno edytora", () => {
     act(() => reset.click());
     expect(store.get().buttons[0].color).toBe("");
   });
+  it("przełącznik Tekst w wyborze koloru zapisuje ręczny kolor tekstu (Auto/Jasny/Ciemny)", () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x", color: "#2e7d32" }] });
+    const open = () => act(() => el.querySelector<HTMLButtonElement>(".pp-line--main .pp-color-btn")!.click());
+    const tone = (t: string) => Array.from(el.querySelectorAll<HTMLButtonElement>(".pp-palette .pp-tone button")).find((b) => b.textContent === t)!;
+    open();
+    act(() => tone("Ciemny").click());
+    expect(store.get().buttons[0].textTone).toBe("dark");
+    // paleta zostaje otwarta (można od razu wybrać kolor)
+    expect(el.querySelector(".pp-palette")).not.toBeNull();
+    expect(tone("Ciemny").getAttribute("aria-pressed")).toBe("true");
+    act(() => tone("Auto").click());
+    expect(store.get().buttons[0].textTone).toBe("");
+  });
 });

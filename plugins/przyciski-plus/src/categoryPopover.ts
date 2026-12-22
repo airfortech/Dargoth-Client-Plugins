@@ -2,9 +2,11 @@ import type { Rect } from "../../../shared/placement";
 import { anchorCol, anchorRow, measure } from "../../../shared/placement";
 import { frameOf, refRect } from "./layout";
 import type { Category, PopupSide } from "./model";
-import { applyButtonColor, themeReader } from "./panel";
+import type { EditTarget } from "./buttonEditor";
+import * as ops from "./editorOps";
+import { newId } from "./model";
+import { addPen, applyButtonColor, onContextMenu, themeReader } from "./panel";
 import { PANEL_ID, POPOVERS_ID } from "./panelCss";
-import { moveItem } from "./reorder";
 import type { Store } from "./store";
 
 const GAP = 6;
@@ -116,7 +118,14 @@ export interface CategoryPopovers {
 }
 
 /** Okienka kategorii: własne, przy przycisku, w stylu przycisków. Zamyka je ✕ albo ponowny klik przycisku. */
-export function createCategoryPopovers(doc: Document, store: Store, runCommand: (cmd: string) => void, onToggle: () => void): CategoryPopovers {
+export function createCategoryPopovers(
+  doc: Document,
+  store: Store,
+  runCommand: (cmd: string) => void,
+  onToggle: () => void,
+  editButton: (t: EditTarget) => void,
+  buttonMenu?: (t: EditTarget, x: number, y: number) => void,
+): CategoryPopovers {
   doc.getElementById(POPOVERS_ID)?.remove();
   const layer = doc.createElement("div");
   layer.id = POPOVERS_ID;
@@ -130,6 +139,38 @@ export function createCategoryPopovers(doc: Document, store: Store, runCommand: 
     open.delete(categoryId);
   };
 
+  /** Pole tekstowe trybu edycji: zapis po zmianie (wyjście z pola albo Enter). */
+  const textInput = (cls: string, value: string, placeholder: string, onCommit: (v: string) => void): HTMLInputElement => {
+    const input = doc.createElement("input");
+    input.type = "text";
+    input.className = `${cls} popup-input popup-input--control`;
+    input.value = value;
+    input.placeholder = placeholder;
+    input.addEventListener("change", () => onCommit(input.value));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") input.blur();
+    });
+    return input;
+  };
+  const smallBtn = (cls: string, label: string, title: string, onClick: () => void): HTMLButtonElement => {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = `pp-tool ${cls}`;
+    b.textContent = label;
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  /** Upuszczenie przeciąganego przycisku na pozycję `toIdx` sekcji `toSec` (także innej). */
+  const dropTo = (catId: string, toSec: string, toIdx: number) => {
+    const d = drag;
+    drag = null;
+    if (!d) return;
+    if (d.sec === toSec && d.i === toIdx) return;
+    store.update((c) => ops.moveCatButtonTo(c, catId, d.sec, d.i, toSec, toIdx));
+  };
+
   const fill = (el: HTMLElement, cat: Category) => {
     const config = store.get();
     const read = themeReader(doc);
@@ -139,9 +180,13 @@ export function createCategoryPopovers(doc: Document, store: Store, runCommand: 
     // Nagłówek i tytuł na klasach okien klienta: motyw daje im tło, romb i czcionkę jak w oknie Atlasu.
     const head = doc.createElement("div");
     head.className = "pp-pop-head managed-panel__header";
-    const title = doc.createElement("span");
-    title.className = "pp-pop-title managed-panel__title";
-    title.textContent = cat.title || "Kategoria";
+    const title = edit
+      ? textInput("pp-pop-title-input", cat.title, "Tytuł okienka", (v) => store.update((c) => ops.patchCategory(c, cat.id, { title: v })))
+      : doc.createElement("span");
+    if (!edit) {
+      title.className = "pp-pop-title managed-panel__title";
+      title.textContent = cat.title || "Kategoria";
+    }
     const x = doc.createElement("button");
     x.type = "button";
     x.className = "pp-pop-close";
@@ -158,18 +203,31 @@ export function createCategoryPopovers(doc: Document, store: Store, runCommand: 
     body.className = "pp-pop-body";
     el.appendChild(body);
 
-    // Sekcje bez przycisków nie pokazują się (sam nagłówek nic nie daje).
-    const sections = cat.sections.filter((s) => s.buttons.length > 0);
+    // Poza trybem edycji sekcje bez przycisków się nie pokazują; w trybie edycji tak (żeby je wypełnić).
+    const sections = edit ? cat.sections : cat.sections.filter((s) => s.buttons.length > 0);
     if (sections.length === 0) {
       const empty = doc.createElement("div");
       empty.className = "pp-pop-empty";
-      empty.textContent = "Brak przycisków. Dodaj je w oknie Przyciski+.";
+      empty.textContent = edit ? "Brak sekcji. Dodaj sekcję niżej." : "Brak przycisków. Dodaj je w trybie edycji albo w oknie Przyciski+.";
       body.appendChild(empty);
     }
     for (const sec of sections) {
       const box = doc.createElement("div");
       box.className = "pp-pop-sec";
-      if (sec.title) {
+      if (edit) {
+        const row = doc.createElement("div");
+        row.className = "pp-pop-sec-head";
+        row.append(
+          textInput("pp-pop-sec-input", sec.title, "Nazwa sekcji (opcjonalnie)", (v) => store.update((c) => ops.patchSection(c, cat.id, sec.id, v))),
+          smallBtn("pp-sec-add", "+", "Dodaj przycisk w tej sekcji", () => {
+            const id = newId();
+            store.update((c) => ops.addCatButton(c, cat.id, sec.id, id));
+            editButton({ kind: "cat", catId: cat.id, secId: sec.id, id });
+          }),
+          smallBtn("pp-sec-del", "✕", "Usuń sekcję", () => store.update((c) => ops.removeSection(c, cat.id, sec.id))),
+        );
+        box.appendChild(row);
+      } else if (sec.title) {
         const t = doc.createElement("div");
         t.className = "pp-pop-sec-title";
         t.textContent = sec.title;
@@ -177,19 +235,31 @@ export function createCategoryPopovers(doc: Document, store: Store, runCommand: 
       }
       const row = doc.createElement("div");
       row.className = "pp-pop-row";
+      if (edit) {
+        // Upuszczenie na pusty obszar sekcji: przycisk na koniec tej sekcji.
+        row.addEventListener("dragover", (e) => e.preventDefault());
+        row.addEventListener("drop", (e) => {
+          if (e.target !== row) return;
+          e.preventDefault();
+          dropTo(cat.id, sec.id, sec.buttons.length);
+        });
+      }
       sec.buttons.forEach((b, i) => {
         const btn = doc.createElement("button");
         btn.type = "button";
         btn.className = "pp-btn";
         btn.textContent = b.label || "(bez nazwy)";
         btn.title = b.command;
-        applyButtonColor(btn, [b.color, config.settings.buttonColor], read);
+        btn.dataset.btnId = b.id;
+        applyButtonColor(btn, [b.color, config.settings.buttonColor], read, b.textTone);
         btn.addEventListener("click", () => {
           if (store.editMode) return;
           const cmd = b.command.trim();
           if (cmd) runCommand(cmd);
         });
+        onContextMenu(btn, buttonMenu && ((x, y) => buttonMenu({ kind: "cat", catId: cat.id, secId: sec.id, id: b.id }, x, y)));
         if (edit) {
+          addPen(doc, btn, () => editButton({ kind: "cat", catId: cat.id, secId: sec.id, id: b.id }));
           btn.draggable = true;
           btn.addEventListener("dragstart", (e) => {
             drag = { sec: sec.id, i };
@@ -202,16 +272,9 @@ export function createCategoryPopovers(doc: Document, store: Store, runCommand: 
           btn.addEventListener("dragleave", () => btn.classList.remove("pp-over"));
           btn.addEventListener("drop", (e) => {
             e.preventDefault();
+            e.stopPropagation();
             btn.classList.remove("pp-over");
-            const d = drag;
-            drag = null;
-            if (!d || d.sec !== sec.id || d.i === i) return;
-            store.update((c) => ({
-              ...c,
-              categories: c.categories.map((k) =>
-                k.id !== cat.id ? k : { ...k, sections: k.sections.map((s) => (s.id !== sec.id ? s : { ...s, buttons: moveItem(s.buttons, d.i, i) })) },
-              ),
-            }));
+            dropTo(cat.id, sec.id, i);
           });
         }
         row.appendChild(btn);
@@ -219,9 +282,19 @@ export function createCategoryPopovers(doc: Document, store: Store, runCommand: 
       box.appendChild(row);
       body.appendChild(box);
     }
+    if (edit) {
+      const add = smallBtn("pp-sec-new", "+ Sekcja", "Dodaj sekcję na końcu", () => store.update((c) => ops.addSection(c, cat.id)));
+      body.appendChild(add);
+    }
   };
 
+  // Zmiana motywu zmienia kolory z palety motywu i kolor tekstu: otwarte okienka rysujemy od nowa.
+  let themeClass = doc.body.className;
   const reposition = () => {
+    if (doc.body.className !== themeClass) {
+      themeClass = doc.body.className;
+      sync();
+    }
     const s = store.get().settings;
     const panelEl = doc.getElementById(PANEL_ID);
     if (!panelEl) return;

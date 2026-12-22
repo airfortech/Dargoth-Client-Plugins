@@ -37,6 +37,14 @@ describe("sanitizeConfig", () => {
     expect(sanitizeConfig({ settings: { popupSide: "left" } }).settings.popupSide).toBe("left");
     expect(sanitizeConfig({ settings: { popupSide: "x" } }).settings.popupSide).toBe("below");
   });
+  it("ręczny kolor tekstu (Auto/Jasny/Ciemny) przechodzi przez sanitize", () => {
+    const c = sanitizeConfig({
+      buttons: [{ id: "a", textTone: "dark" }, { id: "b", textTone: "x" }],
+      categories: [{ sections: [{ buttons: [{ textTone: "light" }] }] }],
+    });
+    expect(c.buttons.map((b) => b.textTone)).toEqual(["dark", ""]);
+    expect(c.categories[0].sections[0].buttons[0].textTone).toBe("light");
+  });
   it("duplikaty id są rozdzielane", () => {
     const c = sanitizeConfig({ buttons: [{ id: "a", label: "1" }, { id: "a", label: "2" }] });
     expect(c.buttons[0].id).not.toBe(c.buttons[1].id);

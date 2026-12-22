@@ -47,6 +47,14 @@ export const EDITOR_CSS = `
   box-shadow: 0 6px 20px rgba(0,0,0,.55); }
 .pp-palette-lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--popup-text-subtle); }
 .pp-palette-row { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; }
+.pp-tone { display: flex; gap: 0; }
+.pp-tone button { all: unset; flex: 1; text-align: center; cursor: pointer; font-size: 12px; padding: 4px 0;
+  color: var(--popup-text-medium); border: 1px solid color-mix(in srgb, var(--popup-accent) 40%, transparent); }
+.pp-tone button + button { border-left: 0; }
+.pp-tone button:first-child { border-radius: 4px 0 0 4px; }
+.pp-tone button:last-child { border-radius: 0 4px 4px 0; }
+.pp-tone button:hover { color: var(--popup-text); background: color-mix(in srgb, var(--popup-accent) 14%, transparent); }
+.pp-tone button.is-on { color: color-mix(in srgb, var(--popup-accent) 12%, #0d0b08); background: var(--popup-accent); }
 .pp-palette-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--popup-accent) 30%, transparent); }
 .pp-palette-custom { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--popup-text-medium); }
 .pp-palette-custom input { width: 34px; height: 24px; padding: 0; border: 1px solid var(--popup-border); background: none; cursor: pointer; }

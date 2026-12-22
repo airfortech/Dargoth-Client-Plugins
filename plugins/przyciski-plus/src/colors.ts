@@ -114,14 +114,67 @@ export function availableTokens(readVar: VarReader): ThemeToken[] {
   return THEME_TOKENS.filter((t) => readVar(t.cssVar).trim() !== "");
 }
 
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+const hexOf = (raw: string): string | null => {
+  const v = raw.trim();
+  if (HEX.test(v)) return v.toLowerCase();
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v);
+  return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase() : null;
+};
+
+export type TextTone = "" | "light" | "dark";
+
+/** Ciemny tekst: przyciemniony kolor samego przycisku (na beżu ciemny brąz, na niebieskim granat). */
+export const DARK_TEXT = "color-mix(in srgb, var(--pp-bg) 28%, #000)";
+const SHADE = 0.28;
+/** Ciemny tekst tylko wtedy, gdy jest wyraźnie czytelniejszy od jasnego (o tyle razy). */
+const DARK_BIAS = 1.35;
+
+const shadeHex = (hex: string) => {
+  const ch = (i: number) => Math.round(parseInt(hex.slice(i, i + 2), 16) * SHADE).toString(16).padStart(2, "0");
+  return `#${ch(1)}${ch(3)}${ch(5)}`;
+};
+
 /**
- * Zmienne CSS przycisku: tło i tekst. Pierwszy niepusty kolor z listy
- * (kolor przycisku, potem domyślny z ustawień); bez koloru zostaje styl z motywu.
+ * Jasny tekst motywu: jaśniejszy z kolorów motywu `--theme-text` i `--theme-ground`
+ * (w motywie ciemnym to kolor tekstu, w jasnym — kolor tła).
  */
-export function buttonVars(colors: string[], readVar: VarReader): Record<string, string> {
+function lightThemeText(readVar: VarReader): { css: string; lum: number } {
+  const text = hexOf(readVar("--theme-text")) ?? "#f1f5f9";
+  const ground = hexOf(readVar("--theme-ground")) ?? "#161a24";
+  const lt = luminance(text);
+  const lg = luminance(ground);
+  return lt >= lg ? { css: "var(--theme-text)", lum: lt } : { css: "var(--theme-ground)", lum: lg };
+}
+
+/**
+ * Automatyczny tekst dla tła `bgHex`: jasny tekst motywu albo ciemny (przyciemniony kolor
+ * przycisku). Ciemny tylko wtedy, gdy jego kontrast (WCAG) jest wyraźnie większy, więc na
+ * średnich kolorach (zielony, szary, morski) zostaje jasny, a ciemny jest na jasnych.
+ */
+export function autoTone(bgHex: string, readVar: VarReader): "light" | "dark" {
+  const bg = luminance(bgHex);
+  const light = lightThemeText(readVar);
+  const cLight = contrast(bg, light.lum);
+  const cDark = contrast(bg, luminance(shadeHex(bgHex)));
+  return cDark >= cLight * DARK_BIAS ? "dark" : "light";
+}
+
+/**
+ * Zmienne CSS przycisku: tło i tekst. Kolor: pierwszy niepusty z listy (przycisk, potem
+ * domyślny z ustawień). Tekst: `tone` z przycisku albo automat. Bez koloru i bez ręcznego
+ * wyboru zostaje styl z motywu.
+ */
+export function buttonVars(colors: string[], readVar: VarReader, tone: TextTone = ""): Record<string, string> {
   const color = colors.find((c) => c) ?? "";
   const css = colorCss(color);
-  if (!css) return {};
+  const light = lightThemeText(readVar).css;
+  if (!css) {
+    if (tone === "light") return { "--pp-fg": light };
+    if (tone === "dark") return { "--pp-fg": light === "var(--theme-text)" ? "var(--theme-ground)" : "var(--theme-text)" };
+    return {};
+  }
   const hex = resolveHex(color, readVar);
-  return { "--pp-bg": css, "--pp-fg": hex ? textFor(hex) : "var(--popup-text)" };
+  const t = tone || (hex ? autoTone(hex, readVar) : "light");
+  return { "--pp-bg": css, "--pp-fg": t === "dark" ? DARK_TEXT : light };
 }
