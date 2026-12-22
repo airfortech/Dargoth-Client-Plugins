@@ -12,7 +12,7 @@ import { createStore } from "./src/store";
 
 export const stableId = "przyciski-plus";
 
-const VERSION = "0.6.2";
+const VERSION = "0.6.3";
 let cleanup: Array<() => void> = [];
 
 export async function init(api: PluginApi): Promise<PluginInfo> {

@@ -82,4 +82,16 @@ describe("editorOps", () => {
     const c = ops.addSection(ops.addCategory(DEFAULT_CONFIG, "k"), "k");
     expect(c.categories[0].sections.map((s) => s.title)).toEqual(["", ""]);
   });
+  it("przenoszenie sekcji (na pozycję i o krok)", () => {
+    let c = ops.addCategory(DEFAULT_CONFIG, "k");
+    c = ops.addSection(ops.addSection(c, "k"), "k");
+    const [a, b, d] = c.categories[0].sections.map((s) => s.id);
+    c = ops.moveSectionTo(c, "k", 0, 2);
+    expect(c.categories[0].sections.map((s) => s.id)).toEqual([b, d, a]);
+    c = ops.moveSection(c, "k", a, -1);
+    expect(c.categories[0].sections.map((s) => s.id)).toEqual([b, a, d]);
+    c = ops.moveSection(c, "k", b, -1); // na brzegu: bez zmian
+    expect(c.categories[0].sections.map((s) => s.id)).toEqual([b, a, d]);
+    expect(ops.moveSection(c, "k", "brak", 1)).toBe(c);
+  });
 });

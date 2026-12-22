@@ -140,6 +140,8 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
           h("div", { className: "pp-line pp-line--head" },
             h(Text, { label: "Sekcja", value: sec.title, placeholder: "Nazwa sekcji (opcjonalnie)", onCommit: (v) => apply((x) => ops.patchSection(x, cat.id, sec.id, v)) }),
             h("div", { className: "pp-actions" },
+              small("↑", () => apply((x) => ops.moveSection(x, cat.id, sec.id, -1))),
+              small("↓", () => apply((x) => ops.moveSection(x, cat.id, sec.id, 1))),
               small("Dodaj przycisk", () => apply((x) => ops.addCatButton(x, cat.id, sec.id))),
               small("Usuń sekcję", () => apply((x) => ops.removeSection(x, cat.id, sec.id))))),
           ...sec.buttons.map((b) => h("div", { key: b.id, className: "pp-line pp-line--main" },

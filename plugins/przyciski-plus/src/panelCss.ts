@@ -103,6 +103,9 @@ body.theme-forged #${POPOVERS_ID} .pp-pop-body { margin: 0 5px 5px; border-radiu
 #${POPOVERS_ID} .pp-pop-sec-title { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--popup-text-subtle); }
 #${POPOVERS_ID} .pp-pop-row { display: flex; flex-wrap: wrap; gap: 4px; }
 #${POPOVERS_ID} .pp-pop-sec-head { display: flex; align-items: center; gap: 4px; }
+#${POPOVERS_ID} .pp-sec-grip { flex: none; cursor: grab; user-select: none; padding: 0 2px; font-size: 14px; line-height: 1; color: var(--popup-text-subtle); }
+#${POPOVERS_ID} .pp-sec-grip:hover { color: var(--theme-accent, #6da7da); }
+#${POPOVERS_ID} .pp-pop-sec.pp-over { outline: 2px dashed var(--theme-accent, #6da7da); outline-offset: 2px; border-radius: 4px; }
 #${POPOVERS_ID} .pp-pop-sec-input, #${POPOVERS_ID} .pp-pop-title-input { flex: 1 1 auto; min-width: 0; height: 24px; font-size: 12px; box-sizing: border-box; }
 #${POPOVERS_ID} .pp-pop-title-input { position: relative; z-index: 4; }
 #${POPOVERS_ID}[data-edit] .pp-pop-row { min-height: 26px; border: 1px dashed color-mix(in srgb, var(--theme-accent, #6da7da) 35%, transparent); border-radius: 4px; padding: 2px; }

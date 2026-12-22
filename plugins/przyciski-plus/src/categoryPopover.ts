@@ -133,6 +133,8 @@ export function createCategoryPopovers(
 
   const open = new Map<string, { el: HTMLElement; buttonId: string }>();
   let drag: { sec: string; i: number } | null = null;
+  // Przeciągana sekcja (za uchwyt ⠿): indeks w kategorii. Osobno od przeciąganego przycisku.
+  let dragSec: number | null = null;
 
   const close = (categoryId: string) => {
     open.get(categoryId)?.el.remove();
@@ -211,13 +213,44 @@ export function createCategoryPopovers(
       empty.textContent = edit ? "Brak sekcji. Dodaj sekcję niżej." : "Brak przycisków. Dodaj je w trybie edycji albo w oknie Przyciski+.";
       body.appendChild(empty);
     }
-    for (const sec of sections) {
+    sections.forEach((sec, secIdx) => {
       const box = doc.createElement("div");
       box.className = "pp-pop-sec";
       if (edit) {
+        // Upuszczenie przeciąganej sekcji na tę: sekcja trafia na jej miejsce.
+        box.addEventListener("dragover", (e) => {
+          if (dragSec === null) return;
+          e.preventDefault();
+          box.classList.add("pp-over");
+        });
+        box.addEventListener("dragleave", () => box.classList.remove("pp-over"));
+        box.addEventListener("drop", (e) => {
+          box.classList.remove("pp-over");
+          const from = dragSec;
+          if (from === null) return;
+          e.preventDefault();
+          e.stopPropagation();
+          dragSec = null;
+          drag = null;
+          if (from !== secIdx) store.update((c) => ops.moveSectionTo(c, cat.id, from, secIdx));
+        });
+        const grip = doc.createElement("span");
+        grip.className = "pp-sec-grip";
+        grip.textContent = "⠿";
+        grip.title = "Przeciągnij, żeby przenieść sekcję";
+        grip.draggable = true;
+        grip.addEventListener("dragstart", (e) => {
+          dragSec = secIdx;
+          drag = null;
+          (e as DragEvent).dataTransfer?.setData("text/plain", `sekcja-${secIdx}`);
+        });
+        grip.addEventListener("dragend", () => {
+          dragSec = null;
+        });
         const row = doc.createElement("div");
         row.className = "pp-pop-sec-head";
         row.append(
+          grip,
           textInput("pp-pop-sec-input", sec.title, "Nazwa sekcji (opcjonalnie)", (v) => store.update((c) => ops.patchSection(c, cat.id, sec.id, v))),
           smallBtn("pp-sec-add", "+", "Dodaj przycisk w tej sekcji", () => {
             const id = newId();
@@ -239,7 +272,7 @@ export function createCategoryPopovers(
         // Upuszczenie na pusty obszar sekcji: przycisk na koniec tej sekcji.
         row.addEventListener("dragover", (e) => e.preventDefault());
         row.addEventListener("drop", (e) => {
-          if (e.target !== row) return;
+          if (e.target !== row || dragSec !== null) return;
           e.preventDefault();
           dropTo(cat.id, sec.id, sec.buttons.length);
         });
@@ -262,6 +295,7 @@ export function createCategoryPopovers(
           addPen(doc, btn, () => editButton({ kind: "cat", catId: cat.id, secId: sec.id, id: b.id }));
           btn.draggable = true;
           btn.addEventListener("dragstart", (e) => {
+            dragSec = null;
             drag = { sec: sec.id, i };
             (e as DragEvent).dataTransfer?.setData("text/plain", String(i));
           });
@@ -271,6 +305,7 @@ export function createCategoryPopovers(
           });
           btn.addEventListener("dragleave", () => btn.classList.remove("pp-over"));
           btn.addEventListener("drop", (e) => {
+            if (dragSec !== null) return; // sekcję upuszcza się na całą sekcję
             e.preventDefault();
             e.stopPropagation();
             btn.classList.remove("pp-over");
@@ -281,7 +316,7 @@ export function createCategoryPopovers(
       });
       box.appendChild(row);
       body.appendChild(box);
-    }
+    });
     if (edit) {
       const add = smallBtn("pp-sec-new", "+ Sekcja", "Dodaj sekcję na końcu", () => store.update((c) => ops.addSection(c, cat.id)));
       body.appendChild(add);

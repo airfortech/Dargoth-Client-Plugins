@@ -272,6 +272,31 @@ describe("okienka kategorii", () => {
     expect(ev.defaultPrevented).toBe(true);
     expect(menu).toHaveBeenCalledWith({ kind: "cat", catId: "k1", secId: "s1", id: "y" }, 5, 6);
   });
+  it("tryb edycji: sekcję przenosi się za uchwyt ⠿, razem z przyciskami; przyciski dalej przeciąga się osobno", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    Array.from(pop()!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "+ Sekcja")!.click();
+    const ids = () => store.get().categories[0].sections.map((s) => s.id);
+    const [first, second] = ids();
+    const grips = () => pop()!.querySelectorAll<HTMLElement>(".pp-pop-sec .pp-sec-grip");
+    const boxes = () => pop()!.querySelectorAll<HTMLElement>(".pp-pop-sec");
+    expect(grips().length).toBe(2);
+    expect(grips()[0].draggable).toBe(true);
+    grips()[0].dispatchEvent(new Event("dragstart"));
+    boxes()[1].dispatchEvent(new Event("drop"));
+    expect(ids()).toEqual([second, first]);
+    expect(store.get().categories[0].sections[1].buttons.map((b) => b.id)).toEqual(["x", "y"]);
+    // upuszczenie przycisku na sekcję nie przenosi sekcji
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("dragstart"));
+    boxes()[0].dispatchEvent(new Event("drop"));
+    expect(ids()).toEqual([second, first]);
+  });
+  it("poza trybem edycji sekcje nie mają uchwytu", () => {
+    const { mainBtn, pop } = setup();
+    mainBtn().click();
+    expect(pop()!.querySelector(".pp-sec-grip")).toBeNull();
+  });
   it("destroy usuwa warstwę okienek", () => {
     const { pops } = setup();
     pops.destroy();

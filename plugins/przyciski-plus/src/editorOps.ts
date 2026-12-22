@@ -119,3 +119,13 @@ export const insertCatButtonAfter = (c: Config, catId: string, secId: string, af
       return { ...s, buttons };
     }),
   }));
+
+/** Przenosi sekcję kategorii na pozycję `to` (indeks poza zakresem przycinany). */
+export const moveSectionTo = (c: Config, catId: string, from: number, to: number): Config =>
+  mapCat(c, catId, (x) => ({ ...x, sections: moveItem(x.sections, from, to) }));
+
+/** Przesuwa sekcję o `delta` (−1 w górę, +1 w dół). */
+export const moveSection = (c: Config, catId: string, secId: string, delta: number): Config => {
+  const i = c.categories.find((x) => x.id === catId)?.sections.findIndex((s) => s.id === secId) ?? -1;
+  return i < 0 ? c : moveSectionTo(c, catId, i, i + delta);
+};

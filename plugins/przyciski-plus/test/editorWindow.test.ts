@@ -83,6 +83,18 @@ describe("okno edytora", () => {
   });
 });
 
+describe("sekcje w oknie ustawień", () => {
+  it("strzałki ↑ ↓ przy sekcji zmieniają kolejność sekcji", () => {
+    const { el, store } = mount({ categories: [{ id: "k", title: "K", sections: [{ id: "a", title: "A" }, { id: "b", title: "B" }] }] });
+    const secLines = () => Array.from(el.querySelectorAll<HTMLElement>(".pp-line--head")).filter((l) => l.textContent?.includes("Usuń sekcję"));
+    const arrow = (line: HTMLElement, t: string) => Array.from(line.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === t)!;
+    act(() => arrow(secLines()[1], "↑").click());
+    expect(store.get().categories[0].sections.map((s) => s.id)).toEqual(["b", "a"]);
+    act(() => arrow(secLines()[0], "↓").click());
+    expect(store.get().categories[0].sections.map((s) => s.id)).toEqual(["a", "b"]);
+  });
+});
+
 describe("eksport i import", () => {
   const btn = (el: HTMLElement, t: string) => Array.from(el.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === t);
   const paste = (el: HTMLElement, text: string) => {

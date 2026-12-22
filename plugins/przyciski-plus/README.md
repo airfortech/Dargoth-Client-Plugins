@@ -41,7 +41,8 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
      sekcji zmieniasz w polach, „+” dodaje przycisk w sekcji, „✕” usuwa sekcję,
      „+ Sekcja” dodaje nową. Przyciski mają ten sam znaczek ✎.
    - Przyciski przeciągasz myszą: na panelu i w okienkach, także między sekcjami
-     (upuść na przycisk albo na pusty obszar sekcji).
+     (upuść na przycisk albo na pusty obszar sekcji). Całą sekcję przenosisz za uchwyt
+     „⠿” przed jej nazwą (upuść na inną sekcję); w oknie Przyciski+ są do tego ↑ ↓.
    - W trybie edycji kliknięcie przycisku komendy niczego nie wysyła. Usuwanie działa
      od razu, bez pytania; kopią zapasową jest eksport.
 6. **Menu pod prawym kliknięciem** na przycisku (panelu albo okienka kategorii), także
