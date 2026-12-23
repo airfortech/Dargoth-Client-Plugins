@@ -9,6 +9,13 @@ export const EDITOR_CSS = `
 .pp-line--head { grid-template-columns: minmax(0, 1fr) auto; }
 .pp-line .popup-input, .pp-row2 .popup-input, .pp-line input, .pp-line select { width: 100%; min-width: 0; box-sizing: border-box; }
 .pp-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* Wybór układu na górze okna. */
+.pp-layout-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.pp-layout-row > .pp-layout-select { flex: 1 1 220px; min-width: 0; }
+.pp-layout-row > div:first-child:not(.pp-actions) { flex: 1 1 220px; min-width: 0; }
+.pp-layout-name { width: 100%; box-sizing: border-box; }
+.pp-all-lbl { font-size: 12px; color: var(--popup-text-subtle, var(--popup-text)); }
+.pp-layout-note { font-size: 12px; line-height: 1.4; color: var(--popup-text-subtle, var(--popup-text)); }
 .pp-line > .pp-actions { flex-wrap: nowrap; }
 .pp-num { display: flex; gap: 6px; }
 .pp-num > input.popup-input { flex: 1 1 auto; min-width: 0; width: auto; }

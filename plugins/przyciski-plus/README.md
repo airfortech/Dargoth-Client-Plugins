@@ -11,6 +11,15 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
 ## Jak używać
 
 1. Menu → Wtyczki → **Przyciski+** otwiera okno ustawień.
+   Na górze jest **Układ**: zestaw przycisków, okienek i położenia panelu.
+   - Wbudowane: „Aliasy klienta” (aliasy wbudowane w klienta, bez pluginów i własnych
+     aliasów; panel pionowo w prawym górnym rogu okna gry) i „Pusty”. Są tylko do
+     odczytu: pierwsza zmiana (w oknie, w trybie edycji albo z menu pod prawym klikiem)
+     tworzy kopię „… (kopia)”, przełącza na nią i zmiana trafia do kopii. Aktualizacja
+     pluginu może zmienić wbudowane układy; kopie zostają takie, jak je zostawiłeś.
+   - Własne: „Duplikuj” kopiuje wybrany układ, „Nowy pusty” zaczyna od zera, nazwę
+     zmieniasz w polu „Nazwa układu”, „Usuń układ” pyta o potwierdzenie.
+   - Przyciski sprzed układów (wersje do 0.8) są własnym układem „Mój układ”.
 2. **Położenie panelu** (jak w Atlasie domen): względem okna gry (domyślnie, panel idzie
    za oknem z tekstem gry) albo przeglądarki, wyrównanie siatką 3×3 (rogi, boki, środek),
    odsunięcia w px lub %, schemat pokazuje, gdzie panel leży. Dalej: układ poziomy
@@ -31,7 +40,13 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
 5. **Tryb edycji** (Menu → Wtyczki → „Tryb edycji przycisków” albo przełącznik w oknie
    Przyciski+): wszystko zmieniasz bezpośrednio na panelu i w okienkach.
    - Nad ramką (albo pod nią, gdy nad nią brak miejsca) jest pasek: „✥ Przesuń”
-     (przeciągnij, żeby przesunąć panel), „+ Przycisk” i „Gotowe” (koniec edycji).
+     (przeciągnij, żeby przesunąć panel), „+ Przycisk”, „Anuluj” i „Gotowe”.
+     „Gotowe” kończy edycję i zostawia zmiany. „Anuluj” cofa wszystkie zmiany od wejścia
+     w tryb edycji (także te z okna Przyciski+, kopię wbudowanego układu i zmianę układu)
+     i kończy edycję. To samo daje „Anuluj zmiany” w menu pod prawym klikiem.
+     Pasek zawsze mieści się w oknie przeglądarki: leży nad ramką albo pod nią (tam,
+     gdzie jest miejsce), przy krawędzi przesuwa się w bok, a gdy nad i pod ramką nie ma
+     miejsca, wchodzi do jej środka, u góry. W bardzo wąskim oknie zawija się do drugiego rzędu.
      Z boku ramki uchwyt zmienia jej szerokość (albo wysokość przy układzie pionowym).
      Pasek i uchwyt leżą poza ramką, więc nie przestawiają przycisków.
    - Znaczek ✎ w rogu przycisku otwiera formularz przy przycisku: nazwa, rodzaj
@@ -59,11 +74,19 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
    okienka przenosisz przeciąganiem w trybie edycji.
    Prawy klik na sekcji okienka (poza polami tekstowymi): „Dodaj przycisk w sekcji”,
    „Przenieś ›” (do innego okienka), „Usuń sekcję”. Menu zamyka wybór, klik poza nim albo Esc.
-7. **Eksport i import**: „Eksportuj plik” zapisuje `przyciski-plus.json`, „Importuj plik”
+7. **Eksport i import** dotyczą wybranego układu. „Eksportuj plik” zapisuje
+   `przyciski-plus-<nazwa-układu>.json` (z nazwą układu w środku), „Importuj plik”
    wczytuje plik z dysku, „Kopiuj do schowka” kopiuje JSON od razu (bez okienka z tekstem).
-   JSON możesz też wkleić w pole i kliknąć „Wczytaj”. Gdy masz już przyciski, import pyta
-   „Zastąp / Anuluj”; zły plik niczego nie zmienia. „Dołącz układ panelu do eksportu”
-   decyduje, czy w pliku jest też położenie i wygląd panelu.
+   JSON możesz też wkleić w pole i kliknąć „Wczytaj”. Import pyta: „Zastąp” (do
+   bieżącego własnego układu), „Jako nowy układ” (nazwa z pliku) albo „Anuluj”. Przy
+   wbudowanym układzie jest tylko „Jako nowy układ”, a pusty własny układ wczytuje plik
+   od razu. Zły plik niczego nie zmienia. „Dołącz układ panelu do eksportu” decyduje,
+   czy w pliku jest też położenie i wygląd panelu.
+   Dodatkowo „Wszystkie własne układy”: „Eksportuj wszystkie” zapisuje każdy własny układ
+   (z nazwą, położeniem i przyciskami) w jednym pliku `przyciski-plus-wszystkie-uklady.json`,
+   „Importuj wszystkie” wczytuje taki plik i po potwierdzeniu dopisuje układy jako nowe
+   (istniejące zostają, powtarzająca się nazwa dostaje numer). Wbudowanych układów plik
+   nie zawiera. Taki plik rozpoznaje też zwykły import i wklejony JSON.
 
 Okienko kategorii otwiera się zawsze w tym samym miejscu przy panelu, po stronie
 wybranej w ustawieniach (pod, nad, z prawej albo z lewej). Pod/nad panelem przylega

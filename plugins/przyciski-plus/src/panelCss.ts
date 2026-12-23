@@ -41,10 +41,12 @@ export const PANEL_CSS = `
 
 /* Uchwyty trybu edycji leżą poza ramką (position: absolute), więc nie przestawiają przycisków. */
 #${PANEL_ID} .pp-toolbar, #${PANEL_ID} .pp-grip { position: absolute; box-sizing: border-box; user-select: none; touch-action: none; z-index: 1; }
-#${PANEL_ID} .pp-toolbar { left: -4px; bottom: calc(100% + 6px); display: flex; gap: 4px; white-space: nowrap; }
+#${PANEL_ID} .pp-toolbar { left: -4px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; gap: 4px; width: max-content; white-space: nowrap; }
 #${PANEL_ID} .pp-toolbar.pp-below { bottom: auto; top: calc(100% + 6px); }
 #${PANEL_ID} .pp-toolbar.pp-clear-grip { bottom: calc(100% + 16px); }
 #${PANEL_ID} .pp-toolbar.pp-below.pp-clear-grip { bottom: auto; top: calc(100% + 16px); }
+#${PANEL_ID} .pp-toolbar.pp-inside { bottom: auto; top: 4px; }
+#${PANEL_ID} .pp-toolbar.pp-inside.pp-clear-grip { top: 14px; }
 #${PANEL_ID} .pp-move { cursor: move; touch-action: none; }
 #${PANEL_ID} .pp-grip {
   background: color-mix(in srgb, var(--theme-ground, #161a24), var(--theme-accent, #6da7da) 35%);

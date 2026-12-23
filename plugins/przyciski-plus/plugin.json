@@ -1,6 +1,6 @@
 {
   "name": "Przyciski+",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": "airfortech",
   "description": "Własne przyciski: komendy, aliasy i kategorie w okienkach. Układ panelu, tryb edycji, eksport i import.",
   "entryPoint": "plugin.ts",

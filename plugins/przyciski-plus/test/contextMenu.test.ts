@@ -164,6 +164,18 @@ describe("pozycje menu przycisku", () => {
     one.store.update((c) => ({ ...c, categories: [c.categories[0]] }));
     expect(sectionMenuItems("k", "s", one).some((i) => i.label === "Przenieś")).toBe(false);
   });
+  it("w trybie edycji po zmianach: „Anuluj zmiany” cofa je i kończy tryb edycji", () => {
+    const d = deps();
+    expect(buttonMenuItems({ kind: "main", id: "a" }, d).some((i) => i.label === "Anuluj zmiany")).toBe(false);
+    d.store.setEditMode(true);
+    expect(buttonMenuItems({ kind: "main", id: "a" }, d).some((i) => i.label === "Anuluj zmiany")).toBe(false);
+    pick(buttonMenuItems({ kind: "main", id: "a" }, d), "Usuń przycisk");
+    const items = buttonMenuItems({ kind: "main", id: "b" }, d);
+    expect(items.map((i) => i.label).slice(-3)).toEqual(["Wyłącz tryb edycji", "Anuluj zmiany", "Ustawienia Przyciski+"]);
+    pick(items, "Anuluj zmiany");
+    expect(d.store.editMode).toBe(false);
+    expect(d.store.get().buttons.map((b) => b.id)).toEqual(["a", "b"]);
+  });
   it("przycisk otwierający kategorię nie ma pozycji przenoszenia", () => {
     const d = deps();
     d.store.update((c) => ({ ...c, buttons: [...c.buttons, { id: "kb", label: "K", kind: "category", command: "", categoryId: "k", color: "", textTone: "" }] }));

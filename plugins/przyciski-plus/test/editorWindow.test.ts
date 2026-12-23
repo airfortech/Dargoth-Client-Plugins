@@ -131,7 +131,7 @@ describe("eksport i import", () => {
     paste(el, sample);
     act(() => btn(el, "Wczytaj")!.click());
     expect(store.get().buttons[0].label).toBe("A");
-    expect(el.textContent).toContain("To zastąpi obecne przyciski");
+    expect(el.textContent).toContain("zastąpi jego przyciski");
     act(() => btn(el, "Anuluj")!.click());
     expect(store.get().buttons[0].label).toBe("A");
     act(() => btn(el, "Wczytaj")!.click());
@@ -157,5 +157,122 @@ describe("eksport i import", () => {
     expect(el.textContent).toContain("przyciski.json");
     act(() => btn(el, "Zastąp")!.click());
     expect(store.get().buttons[0].label).toBe("Zaimportowany");
+  });
+  it("import przy wbudowanym układzie: tylko jako nowy układ (nazwa z pliku albo z JSON)", async () => {
+    const { el, store } = mount({});
+    act(() => store.select("wbudowany:aliasy-klienta"));
+    const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File([sample], "walka.json", { type: "application/json" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(btn(el, "Zastąp")).toBeUndefined();
+    act(() => btn(el, "Jako nowy układ")!.click());
+    const cur = store.layouts().find((l) => l.id === store.activeId)!;
+    expect(cur).toMatchObject({ name: "walka", builtin: false });
+    expect(store.get().buttons[0].label).toBe("Zaimportowany");
+    paste(el, JSON.stringify({ ...JSON.parse(sample), name: "Z nazwą" }));
+    act(() => btn(el, "Wczytaj")!.click());
+    act(() => btn(el, "Jako nowy układ")!.click());
+    expect(store.layouts().find((l) => l.id === store.activeId)!.name).toBe("Z nazwą");
+  });
+});
+
+describe("wybór układu", () => {
+  const btn = (el: HTMLElement, t: string) => Array.from(el.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === t);
+  it("lista na górze: wbudowane i własne; wybór przełącza układ", () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    const sel = el.querySelector<HTMLSelectElement>("select.pp-layout-select")!;
+    expect(el.querySelector(".pp-layout")).toBe(el.querySelector(".popup-section"));
+    expect(Array.from(sel.querySelectorAll("optgroup")).map((g) => g.label)).toEqual(["Wbudowane", "Własne"]);
+    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(["Aliasy klienta", "Pusty", "Mój układ"]);
+    act(() => {
+      sel.value = "wbudowany:aliasy-klienta";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(store.activeId).toBe("wbudowany:aliasy-klienta");
+    expect(el.textContent).toContain("tylko do odczytu");
+    expect(btn(el, "Usuń układ")).toBeUndefined();
+  });
+  it("Duplikuj, Nowy pusty, zmiana nazwy i usuwanie z potwierdzeniem", () => {
+    const { el, store, click } = mount({});
+    click("Duplikuj");
+    expect(store.layouts().find((l) => l.id === store.activeId)!.name).toBe("Mój układ (kopia)");
+    click("Nowy pusty");
+    expect(store.get().buttons).toEqual([]);
+    const name = el.querySelector<HTMLInputElement>("input.pp-layout-name")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Zioła");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => name.dispatchEvent(new Event("blur", { bubbles: true })));
+    act(() => name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    expect(store.layouts().find((l) => l.id === store.activeId)!.name).toBe("Zioła");
+    const id = store.activeId;
+    click("Usuń układ");
+    expect(el.textContent).toContain("Usunąć układ „Zioła”?");
+    click("Anuluj");
+    expect(store.layouts().some((l) => l.id === id)).toBe(true);
+    click("Usuń układ");
+    click("Usuń");
+    expect(store.layouts().some((l) => l.id === id)).toBe(false);
+  });
+  it("eksport zapisuje nazwę układu", async () => {
+    const writeText = vi.fn(async (_t: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { el } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    await act(async () => btn(el, "Kopiuj do schowka")!.click());
+    expect(JSON.parse(writeText.mock.calls[0][0] as string).name).toBe("Mój układ");
+  });
+});
+
+describe("wszystkie układy naraz", () => {
+  const btn = (el: HTMLElement, t: string) => Array.from(el.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === t);
+  const pick = async (input: HTMLInputElement, text: string, name: string) => {
+    Object.defineProperty(input, "files", { value: [new File([text], name, { type: "application/json" })], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+  it("„Eksportuj wszystkie” zapisuje plik ze wszystkimi własnymi układami", async () => {
+    const blobs: Blob[] = [];
+    Object.assign(URL, { createObjectURL: (b: Blob) => (blobs.push(b), "blob:x"), revokeObjectURL: () => {} });
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    act(() => void store.duplicate());
+    act(() => btn(el, "Eksportuj wszystkie")!.click());
+    const data = JSON.parse(await blobs[0].text());
+    expect(data.kind).toBe("przyciski-plus-uklady");
+    expect(data.layouts.map((l: { name: string }) => l.name)).toEqual(["Mój układ", "Mój układ (kopia)"]);
+    expect(el.textContent).toContain("przyciski-plus-wszystkie-uklady.json");
+  });
+  it("bez własnych układów: komunikat zamiast pustego pliku", () => {
+    const { el, store } = mount({});
+    act(() => store.remove(store.activeId));
+    act(() => btn(el, "Eksportuj wszystkie")!.click());
+    expect(el.textContent).toContain("Nie masz jeszcze własnych układów");
+  });
+  it("„Importuj wszystkie” pyta i dopisuje układy jako nowe; istniejące zostają", async () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    const file = JSON.stringify({ version: 1, kind: "przyciski-plus-uklady", layouts: [
+      { name: "Walka", buttons: [{ id: "z", label: "Z", command: "/z" }], categories: [] },
+      { name: "Zioła", buttons: [], categories: [] },
+    ] });
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn--all input")!, file, "kopia.json");
+    expect(el.textContent).toContain("Dodać 2 układy z pliku kopia.json");
+    act(() => btn(el, "Dodaj")!.click());
+    expect(store.customLayouts().map((l) => l.name)).toEqual(["Mój układ", "Walka", "Zioła"]);
+    expect(store.customLayouts()[0].config.buttons[0].label).toBe("A");
+    expect(store.layouts().find((l) => l.id === store.activeId)!.name).toBe("Walka");
+    expect(el.textContent).toContain("Dodano 2 układy.");
+  });
+  it("plik ze wszystkimi układami wczytany zwykłym importem też jest rozpoznany", async () => {
+    const { el, store } = mount({});
+    const file = JSON.stringify({ version: 1, kind: "przyciski-plus-uklady", layouts: [{ name: "Jeden", buttons: [], categories: [] }] });
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn:not(.pp-file-btn--all) input")!, file, "a.json");
+    act(() => btn(el, "Dodaj")!.click());
+    expect(store.customLayouts().map((l) => l.name)).toEqual(["Mój układ", "Jeden"]);
   });
 });

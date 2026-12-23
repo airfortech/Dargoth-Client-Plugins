@@ -161,12 +161,34 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     // Pasek narzędzi nad ramką; gdy nad nią nie ma miejsca, pod nią.
     const handle = root.querySelector(".pp-toolbar");
     if (!handle) return;
-    const below = root.getBoundingClientRect().top < 30;
+    const r = root.getBoundingClientRect();
+    const vh = doc.documentElement.clientHeight;
+    const need = (handle.getBoundingClientRect().height || 26) + 20;
+    // Bez wysokości okna (np. w testach) stara reguła: pod ramką, gdy panel jest przy górze.
+    const below = vh > 0 ? r.top < need && vh - r.bottom >= need : r.top < 30;
+    // Ani nad, ani pod ramką nie ma miejsca: pasek wewnątrz ramki, u góry.
+    const inside = vh > 0 && r.top < need && vh - r.bottom < need;
     handle.classList.toggle("pp-below", below);
+    handle.classList.toggle("pp-inside", inside);
     // Uchwyt wysokości (układ pionowy) po tej samej stronie co pasek: pasek odsuwa się od niego.
     const grip = root.querySelector(".pp-grip--y");
     const sameSide = !!grip && grip.classList.contains(below ? "pp-end" : "pp-start");
     handle.classList.toggle("pp-clear-grip", sameSide);
+    fitToolbar(handle as HTMLElement);
+  };
+
+  /** Pasek w całości w oknie przeglądarki: przesuwa się w poziomie, a gdy jest szerszy od okna, zawija się. */
+  const fitToolbar = (bar: HTMLElement) => {
+    const margin = 4;
+    const vw = doc.documentElement.clientWidth;
+    bar.style.left = "";
+    bar.style.maxWidth = vw > 0 ? `${vw - 2 * margin}px` : "";
+    if (!(vw > 0)) return;
+    const r = bar.getBoundingClientRect();
+    let dx = 0;
+    if (r.right > vw - margin) dx = vw - margin - r.right;
+    if (r.left + dx < margin) dx = margin - r.left;
+    if (dx) bar.style.left = `${-4 + dx}px`;
   };
 
   /** Pomiar strony z grubością widocznej ramki okien motywu. */
@@ -236,7 +258,8 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
         store.update((c) => addMainButton(c, id));
         actions.editButton({ kind: "main", id });
       }),
-      tool("Gotowe", "Zakończ tryb edycji", () => store.setEditMode(false)),
+      tool("Anuluj", "Cofnij wszystkie zmiany od wejścia w tryb edycji i zakończ tryb edycji", () => store.cancelEdit()),
+      tool("Gotowe", "Zakończ tryb edycji (zmiany zostają)", () => store.setEditMode(false)),
     );
     return bar;
   };

@@ -5,7 +5,7 @@ import type { TextTone } from "./colors";
 import { createFields } from "./fields";
 import { refRect } from "./layout";
 import { POPUP_SIDES, maxBounds, type Config, type PanelSettings, type SizeUnit } from "./model";
-import { exportConfig, importConfig } from "./transfer";
+import { exportAllLayouts, exportConfig, importAllLayouts, importConfig, isAllLayoutsFile, type NamedLayout } from "./transfer";
 import type { Store } from "./store";
 
 /** Treść okna „Przyciski+”: układ panelu, przyciski, kategorie, eksport i import. */
@@ -181,20 +181,43 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
     return ok;
   }
 
+  /** „1 układ”, „2 układy”, „5 układów”. */
+  const layoutsCount = (n: number) => {
+    const d = n % 10;
+    const dd = n % 100;
+    return `${n} ${n === 1 ? "układ" : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? "układy" : "układów"}`;
+  };
+
+  /** Nazwa pliku z nazwy układu: bez polskich znaków i spacji. */
+  const fileSlug = (name: string) =>
+    name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "uklad";
+
   function Transfer({ c }: { c: Config }) {
     const [withSettings, setWithSettings] = useState(true);
     const [input, setInput] = useState("");
     const [msg, setMsg] = useState<null | { ok: boolean; text: string }>(null);
-    // Wczytany i sprawdzony import czekający na potwierdzenie (zastępuje obecne przyciski).
-    const [pending, setPending] = useState<null | { config: Config; source: string }>(null);
+    // Wczytany i sprawdzony import czekający na wybór: do bieżącego układu albo jako nowy.
+    const [pending, setPending] = useState<null | { config: Config; source: string; name: string }>(null);
+    // Wczytany plik ze wszystkimi układami czekający na potwierdzenie (dopisuje je jako nowe).
+    const [pendingAll, setPendingAll] = useState<null | { layouts: NamedLayout[]; source: string }>(null);
 
+    const current = () => store.layouts().find((l) => l.id === store.activeId)!;
+    const layoutName = current().name;
     const hasData = () => store.get().buttons.length > 0 || store.get().categories.length > 0;
-    const apply = (config: Config) => {
+    const replace = (config: Config) => {
       store.update(() => config);
       setPending(null);
       setMsg({ ok: true, text: "Zaimportowano." });
     };
-    const load = (text: string, source: string) => {
+    const asNew = (config: Config, name: string) => {
+      store.addLayout(name, config);
+      setPending(null);
+      setMsg({ ok: true, text: `Zaimportowano jako układ „${current().name}”.` });
+    };
+    /** `fallbackName`: nazwa nowego układu, gdy plik jej nie ma (nazwa pliku albo „Zaimportowany”). */
+    const load = (text: string, source: string, fallbackName: string) => {
+      if (isAllLayoutsFile(text)) return loadAll(text, source.startsWith("plik ") ? `pliku ${source.slice(5)}` : "wklejonego tekstu");
+      setPendingAll(null);
       const r = importConfig(text, store.get());
       if (!r.ok) {
         setPending(null);
@@ -202,30 +225,67 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
         return;
       }
       setMsg(null);
-      if (hasData()) setPending({ config: r.config, source });
-      else apply(r.config);
+      const name = r.name || fallbackName;
+      // Pusty własny układ: od razu do niego. Wbudowany albo z przyciskami: wybór.
+      if (!current().builtin && !hasData()) replace(r.config);
+      else setPending({ config: r.config, source, name });
     };
-    const download = () => {
-      const url = URL.createObjectURL(new Blob([exportConfig(c, withSettings)], { type: "application/json" }));
+    /** Plik ze wszystkimi układami: po sprawdzeniu pyta o dopisanie (istniejące zostają). */
+    const loadAll = (text: string, source: string) => {
+      setPending(null);
+      const r = importAllLayouts(text, store.get());
+      if (!r.ok) {
+        setPendingAll(null);
+        setMsg({ ok: false, text: r.error });
+        return;
+      }
+      setMsg(null);
+      setPendingAll({ layouts: r.layouts, source });
+    };
+    const addAll = (layouts: NamedLayout[]) => {
+      store.addLayouts(layouts);
+      setPendingAll(null);
+      setMsg({ ok: true, text: `Dodano ${layoutsCount(layouts.length)}.` });
+    };
+    const saveFile = (file: string, text: string) => {
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = "przyciski-plus.json";
+      a.download = file;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMsg({ ok: true, text: "Zapisano plik przyciski-plus.json." });
+      setMsg({ ok: true, text: `Zapisano plik ${file}.` });
+    };
+    const download = () => saveFile(`przyciski-plus-${fileSlug(layoutName)}.json`, exportConfig(c, withSettings, layoutName));
+    const downloadAll = () => {
+      const mine = store.customLayouts();
+      if (mine.length === 0) {
+        setMsg({ ok: false, text: "Nie masz jeszcze własnych układów. Wbudowane są w pluginie; zduplikuj któryś, żeby mieć własny." });
+        return;
+      }
+      saveFile("przyciski-plus-wszystkie-uklady.json", exportAllLayouts(mine));
+    };
+    const pickAll = async (e: { target: { files: FileList | File[] | null; value: string } }) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      loadAll(await f.text(), `pliku ${f.name}`);
     };
     const copy = async () => {
-      const ok = await copyText(exportConfig(c, withSettings));
+      const ok = await copyText(exportConfig(c, withSettings, layoutName));
       setMsg(ok ? { ok: true, text: "Skopiowano do schowka." } : { ok: false, text: "Nie udało się skopiować do schowka." });
     };
     const pickFile = async (e: { target: { files: FileList | File[] | null; value: string } }) => {
       const f = e.target.files?.[0];
       e.target.value = "";
       if (!f) return;
-      load(await f.text(), `plik ${f.name}`);
+      const text = await f.text();
+      if (isAllLayoutsFile(text)) loadAll(text, `pliku ${f.name}`);
+      else load(text, `plik ${f.name}`, f.name.replace(/\.json$/i, ""));
     };
+    const builtin = current().builtin;
 
     return h("div", { className: "popup-section popup-stack" },
       h("div", { className: "popup-muted" }, "Eksport i import"),
@@ -235,17 +295,70 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
         h("label", { className: "popup-btn popup-btn--control pp-file-btn" }, "Importuj plik",
           h("input", { type: "file", accept: "application/json,.json", onChange: pickFile })),
         small("Kopiuj do schowka", () => void copy(), "secondary")),
+      h("div", { className: "pp-actions pp-all" },
+        h("span", { className: "pp-all-lbl" }, "Wszystkie własne układy:"),
+        small("Eksportuj wszystkie", downloadAll, "secondary"),
+        h("label", { className: "popup-btn popup-btn--control pp-file-btn pp-file-btn--all" }, "Importuj wszystkie",
+          h("input", { type: "file", accept: "application/json,.json", onChange: pickAll }))),
       h("textarea", { className: "popup-input pp-import-text", rows: 5, placeholder: "Albo wklej tu JSON z przyciskami…", value: input, style: { width: "100%", fontFamily: "monospace", boxSizing: "border-box" },
         onChange: (e: { target: { value: string } }) => setInput(e.target.value) }),
-      h("div", { className: "pp-actions" }, small("Wczytaj", () => load(input, "wklejony JSON"), "secondary")),
+      h("div", { className: "pp-actions" }, small("Wczytaj", () => load(input, "wklejony JSON", "Zaimportowany"), "secondary")),
       pending
         ? h("div", { className: "pp-confirm" },
-            h("span", null, `Wczytać ${pending.source}? To zastąpi obecne przyciski i kategorie.`),
+            h("span", null, builtin
+              ? `Wczytać ${pending.source} jako nowy układ? Układ wbudowany zostaje bez zmian.`
+              : `Wczytać ${pending.source} do układu „${layoutName}” (zastąpi jego przyciski) czy jako nowy układ?`),
             h("div", { className: "pp-actions" },
-              small("Zastąp", () => apply(pending.config), "danger"),
+              builtin ? null : small("Zastąp", () => replace(pending.config), "danger"),
+              small("Jako nowy układ", () => asNew(pending.config, pending.name), "secondary"),
               small("Anuluj", () => setPending(null))))
         : null,
+      pendingAll
+        ? h("div", { className: "pp-confirm" },
+            h("span", null, `Dodać ${layoutsCount(pendingAll.layouts.length)} z ${pendingAll.source} jako nowe własne układy? Istniejące zostają bez zmian.`),
+            h("div", { className: "pp-actions" },
+              small("Dodaj", () => addAll(pendingAll.layouts), "secondary"),
+              small("Anuluj", () => setPendingAll(null))))
+        : null,
       msg ? h(Notice, { variant: msg.ok ? "success" : "danger", children: msg.text }) : null);
+  }
+
+  /** Wybór układu na górze okna: wbudowane (tylko do odczytu) i własne. */
+  function LayoutPicker() {
+    const layouts = store.layouts();
+    const cur = layouts.find((l) => l.id === store.activeId)!;
+    const [name, setName] = useState(cur.name);
+    const [confirm, setConfirm] = useState(false);
+    useEffect(() => {
+      setName(cur.name);
+      setConfirm(false);
+    }, [cur.id, cur.name]);
+    const commitName = () => {
+      if (name.trim() && name.trim() !== cur.name) store.rename(cur.id, name);
+      else setName(cur.name);
+    };
+    const group = (label: string, list: typeof layouts) =>
+      list.length ? h("optgroup", { key: label, label }, ...list.map((l) => h("option", { key: l.id, value: l.id }, l.name))) : null;
+    return h("div", { className: "popup-section popup-stack pp-layout" },
+      h("div", { className: "popup-muted" }, "Układ"),
+      h("div", { className: "pp-layout-row" },
+        h("select", { className: "popup-input popup-input--control pp-layout-select", "aria-label": "Układ", value: cur.id, onChange: (e: { target: { value: string } }) => store.select(e.target.value) },
+          group("Wbudowane", layouts.filter((l) => l.builtin)), group("Własne", layouts.filter((l) => !l.builtin))),
+        h("div", { className: "pp-actions" },
+          small("Duplikuj", () => store.duplicate(), "secondary"),
+          small("Nowy pusty", () => store.createEmpty()))),
+      cur.builtin
+        ? h("div", { className: "pp-layout-note" }, "Układ wbudowany jest tylko do odczytu. Pierwsza zmiana (tu albo w trybie edycji) tworzy jego kopię i dalej zmieniasz kopię.")
+        : h("div", { className: "pp-layout-row" },
+            h(Field, { label: "Nazwa układu" },
+              h("input", { className: "popup-input popup-input--control pp-layout-name", value: name,
+                onChange: (e: { target: { value: string } }) => setName(e.target.value), onBlur: commitName,
+                onKeyDown: (e: { key: string; target: { blur(): void } }) => { if (e.key === "Enter") e.target.blur(); } })),
+            confirm
+              ? h("div", { className: "pp-confirm" },
+                  h("span", null, `Usunąć układ „${cur.name}”?`),
+                  h("div", { className: "pp-actions" }, small("Usuń", () => store.remove(cur.id), "danger"), small("Anuluj", () => setConfirm(false))))
+              : h("div", { className: "pp-actions" }, small("Usuń układ", () => setConfirm(true), "danger"))));
   }
 
   function Editor() {
@@ -253,6 +366,7 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
     useEffect(() => store.subscribe(() => setTick((n: number) => n + 1)), []);
     const c = store.get();
     return h("div", { className: "popup-stack", style: { padding: "10px 12px", boxSizing: "border-box" } },
+      h(LayoutPicker, { key: "uklad" }),
       h(Notice, null, "Zmiany działają od razu i są zapisywane w tej przeglądarce."),
       h(Layout, { s: c.settings }), h(MainButtons, { c }), h(Categories, { c }), h(Transfer, { c }));
   }

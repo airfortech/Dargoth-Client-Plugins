@@ -48,6 +48,7 @@ export function buttonMenuItems(t: EditTarget, d: ButtonMenuDeps): MenuItem[] {
     ...(targets.length ? [{ label: "Przenieś", submenu: targets }] : []),
     { label: "Usuń przycisk", onClick: remove, danger: true },
     { label: store.editMode ? "Wyłącz tryb edycji" : "Włącz tryb edycji", onClick: () => store.setEditMode(!store.editMode) },
+    ...(store.editDirty ? [{ label: "Anuluj zmiany", onClick: () => store.cancelEdit() }] : []),
     { label: "Ustawienia Przyciski+", onClick: () => d.openSettings() },
   ];
 }
@@ -71,6 +72,7 @@ export function sectionMenuItems(catId: string, secId: string, d: ButtonMenuDeps
     ...(targets.length ? [{ label: "Przenieś", submenu: targets }] : []),
     { label: "Usuń sekcję", onClick: () => store.update((c) => ops.removeSection(c, catId, secId)), danger: true },
     { label: store.editMode ? "Wyłącz tryb edycji" : "Włącz tryb edycji", onClick: () => store.setEditMode(!store.editMode) },
+    ...(store.editDirty ? [{ label: "Anuluj zmiany", onClick: () => store.cancelEdit() }] : []),
     { label: "Ustawienia Przyciski+", onClick: () => d.openSettings() },
   ];
 }

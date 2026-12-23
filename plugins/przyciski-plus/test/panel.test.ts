@@ -71,6 +71,44 @@ describe("panel", () => {
     tool("Gotowe").click();
     expect(store.editMode).toBe(false);
   });
+  it("pasek narzędzi mieści się w oknie przeglądarki: przesuwa się w lewo, a za szeroki zawija się", () => {
+    const vw = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(400);
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("pp-toolbar")) {
+        const left = 300 + (parseFloat(this.style.left) || -4) + 4;
+        return { left, right: left + 200, top: 50, bottom: 80, width: 200, height: 30, x: left, y: 50, toJSON() {} } as DOMRect;
+      }
+      return { left: 300, right: 360, top: 100, bottom: 400, width: 60, height: 300, x: 300, y: 100, toJSON() {} } as DOMRect;
+    });
+    const { root, store } = setup(cfg);
+    store.setEditMode(true);
+    const bar = root().querySelector<HTMLElement>(".pp-toolbar")!;
+    // prawa krawędź 500 > 396: przesunięcie o 104 px w lewo od domyślnego -4 px
+    expect(bar.style.left).toBe("-108px");
+    expect(bar.style.maxWidth).toBe("392px");
+    rect.mockRestore();
+    vw.mockRestore();
+  });
+  it("pasek narzędzi: nad ramką, pod nią albo w środku, zależnie od miejsca w oknie", () => {
+    const vh = vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(900);
+    let box = { top: 300, bottom: 600 };
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const b = this.classList.contains("pp-toolbar") ? { top: 0, bottom: 26 } : box;
+      return { left: 0, right: 50, width: 50, height: b.bottom - b.top, x: 0, y: b.top, ...b, toJSON() {} } as DOMRect;
+    });
+    const { root, store } = setup(cfg);
+    const cls = () => ["pp-below", "pp-inside"].filter((c) => root().querySelector(".pp-toolbar")!.classList.contains(c));
+    store.setEditMode(true);
+    expect(cls()).toEqual([]);
+    box = { top: 0, bottom: 600 };
+    store.update((c) => c);
+    expect(cls()).toEqual(["pp-below"]);
+    box = { top: 0, bottom: 892 };
+    store.update((c) => c);
+    expect(cls()).toEqual(["pp-inside"]);
+    rect.mockRestore();
+    vh.mockRestore();
+  });
   it("pasek narzędzi odsuwa się od uchwytu rozmiaru, gdy są po tej samej stronie ramki", () => {
     // pionowo, kotwica u góry: uchwyt na dole (pp-end); panel przy górnej krawędzi, więc pasek pod ramką
     const { root, store } = setup({ ...cfg, settings: { ...cfg.settings, anchor: 7 } });
@@ -96,6 +134,18 @@ describe("panel", () => {
     const css = document.getElementById("przyciski-plus-style")!.textContent!.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toMatch(/body\.auth-open #przyciski-plus-panel, body\.auth-open #przyciski-plus-popovers \{ visibility: hidden; \}/);
     expect(root().style.visibility).toBe(""); // styl na elemencie nie nadpisuje reguły
+  });
+  it("pasek trybu edycji: „Anuluj” cofa zmiany od wejścia w tryb edycji, „Gotowe” je zostawia", () => {
+    const { root, store } = setup(cfg);
+    store.setEditMode(true);
+    const tools = () => Array.from(root().querySelectorAll<HTMLElement>(".pp-toolbar > *")).map((t) => t.textContent);
+    expect(tools()).toEqual(["✥ Przesuń", "+ Przycisk", "Anuluj", "Gotowe"]);
+    const tool = (t: string) => Array.from(root().querySelectorAll<HTMLButtonElement>(".pp-toolbar button")).find((b) => b.textContent === t)!;
+    tool("+ Przycisk").click();
+    expect(store.get().buttons).toHaveLength(5);
+    tool("Anuluj").click();
+    expect(store.editMode).toBe(false);
+    expect(store.get().buttons.map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
   });
   it("poza trybem edycji nie ma znaczków ✎", () => {
     const { root } = setup(cfg);
