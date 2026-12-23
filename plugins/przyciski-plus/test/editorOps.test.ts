@@ -95,3 +95,71 @@ describe("editorOps", () => {
     expect(ops.moveSection(c, "k", "brak", 1)).toBe(c);
   });
 });
+
+describe("moveButtonTo (panel ↔ kategoria)", () => {
+  const base = sanitizeConfig({
+    buttons: [
+      { id: "a", label: "A", kind: "command", command: "ca", color: "#112233", textTone: "light" },
+      { id: "k", label: "K", kind: "category", categoryId: "c1" },
+      { id: "b", label: "B", kind: "command", command: "cb" },
+    ],
+    categories: [{ id: "c1", title: "Kat", sections: [{ id: "s1", title: "", buttons: [{ id: "x", label: "X", command: "cx" }, { id: "y", label: "Y", command: "cy", color: "theme:moss" }] }, { id: "s2", title: "", buttons: [] }] }],
+  });
+  it("przycisk z komendą trafia z panelu do sekcji kategorii, z kolorem i tonem tekstu", () => {
+    const c = ops.moveButtonTo(base, { kind: "main", id: "a" }, { kind: "cat", catId: "c1", secId: "s1", index: 1 });
+    expect(c.buttons.map((b) => b.id)).toEqual(["k", "b"]);
+    expect(c.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["x", "a", "y"]);
+    expect(c.categories[0].sections[0].buttons[1]).toEqual({ id: "a", label: "A", command: "ca", color: "#112233", textTone: "light" });
+    expect(sanitizeConfig(c)).toEqual(c);
+  });
+  it("przycisk kategorii (otwierający okienko) nie przenosi się do kategorii", () => {
+    expect(ops.moveButtonTo(base, { kind: "main", id: "k" }, { kind: "cat", catId: "c1", secId: "s1", index: 0 })).toBe(base);
+  });
+  it("przycisk z okienka trafia do panelu jako przycisk z komendą", () => {
+    const c = ops.moveButtonTo(base, { kind: "cat", catId: "c1", secId: "s1", id: "y" }, { kind: "main", index: 1 });
+    expect(c.buttons.map((b) => b.id)).toEqual(["a", "y", "k", "b"]);
+    expect(c.buttons[1]).toEqual({ id: "y", label: "Y", kind: "command", command: "cy", categoryId: "", color: "theme:moss", textTone: "" });
+    expect(c.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["x"]);
+  });
+  it("indeks poza zakresem: na koniec; zła sekcja albo brak przycisku: bez zmian", () => {
+    expect(ops.moveButtonTo(base, { kind: "cat", catId: "c1", secId: "s1", id: "x" }, { kind: "main", index: 99 }).buttons.map((b) => b.id)).toEqual(["a", "k", "b", "x"]);
+    expect(ops.moveButtonTo(base, { kind: "main", id: "b" }, { kind: "cat", catId: "c1", secId: "s2", index: 5 }).categories[0].sections[1].buttons.map((b) => b.id)).toEqual(["b"]);
+    expect(ops.moveButtonTo(base, { kind: "main", id: "a" }, { kind: "cat", catId: "c1", secId: "brak", index: 0 })).toBe(base);
+    expect(ops.moveButtonTo(base, { kind: "cat", catId: "c1", secId: "s1", id: "brak" }, { kind: "main", index: 0 })).toBe(base);
+  });
+  it("w obrębie panelu i kategorii działa jak dotychczasowe przesuwanie", () => {
+    expect(ops.moveButtonTo(base, { kind: "main", id: "a" }, { kind: "main", index: 2 }).buttons.map((b) => b.id)).toEqual(["k", "b", "a"]);
+    const c = ops.moveButtonTo(base, { kind: "cat", catId: "c1", secId: "s1", id: "x" }, { kind: "cat", catId: "c1", secId: "s2", index: 0 });
+    expect(c.categories[0].sections.map((s) => s.buttons.map((b) => b.id))).toEqual([["y"], ["x"]]);
+  });
+  it("do kategorii na koniec pierwszej sekcji; kategoria bez sekcji dostaje sekcję", () => {
+    const c = ops.moveToCategoryEnd(base, { kind: "main", id: "b" }, "c1");
+    expect(c.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["x", "y", "b"]);
+    const empty = sanitizeConfig({ ...base, categories: [{ id: "c2", title: "Pusta", sections: [] }] });
+    const d = ops.moveToCategoryEnd(empty, { kind: "main", id: "a" }, "c2");
+    expect(d.categories[0].sections).toHaveLength(1);
+    expect(d.categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["a"]);
+    expect(ops.moveToCategoryEnd(base, { kind: "main", id: "k" }, "c1")).toBe(base);
+  });
+});
+
+describe("moveSectionToCategory", () => {
+  const base = sanitizeConfig({
+    categories: [
+      { id: "c1", title: "A", sections: [{ id: "s1", title: "HP", buttons: [{ id: "x", label: "X", command: "cx" }] }, { id: "s2", title: "", buttons: [] }] },
+      { id: "c2", title: "B", sections: [{ id: "t1", title: "", buttons: [] }] },
+    ],
+  });
+  it("sekcja z przyciskami trafia na koniec innej kategorii (albo na wskazaną pozycję)", () => {
+    const c = ops.moveSectionToCategory(base, "c1", "s1", "c2");
+    expect(c.categories[0].sections.map((s) => s.id)).toEqual(["s2"]);
+    expect(c.categories[1].sections.map((s) => s.id)).toEqual(["t1", "s1"]);
+    expect(c.categories[1].sections[1].buttons.map((b) => b.id)).toEqual(["x"]);
+    expect(ops.moveSectionToCategory(base, "c1", "s1", "c2", 0).categories[1].sections.map((s) => s.id)).toEqual(["s1", "t1"]);
+  });
+  it("ta sama kategoria, brak sekcji albo celu: bez zmian", () => {
+    expect(ops.moveSectionToCategory(base, "c1", "s1", "c1")).toBe(base);
+    expect(ops.moveSectionToCategory(base, "c1", "brak", "c2")).toBe(base);
+    expect(ops.moveSectionToCategory(base, "c1", "s1", "brak")).toBe(base);
+  });
+});

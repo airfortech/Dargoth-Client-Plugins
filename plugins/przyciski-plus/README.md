@@ -40,15 +40,25 @@ Plugin sam niczego nie wysyła: komenda idzie tylko po kliknięciu przycisku.
    - Przycisk kategorii otwiera okienko także w trybie edycji. Tam tytuł okienka i tytuły
      sekcji zmieniasz w polach, „+” dodaje przycisk w sekcji, „✕” usuwa sekcję,
      „+ Sekcja” dodaje nową. Przyciski mają ten sam znaczek ✎.
-   - Przyciski przeciągasz myszą: na panelu i w okienkach, także między sekcjami
-     (upuść na przycisk albo na pusty obszar sekcji). Całą sekcję przenosisz za uchwyt
-     „⠿” przed jej nazwą (upuść na inną sekcję); w oknie Przyciski+ są do tego ↑ ↓.
+   - Przyciski przeciągasz myszą: na panelu i w okienkach, także między sekcjami.
+     Zanim upuścisz, świecący znacznik pokazuje miejsce, a pozostałe przyciski płynnie się
+     rozsuwają. Tam, gdzie przycisku nie da się upuścić, znacznika nie ma i przycisk
+     wraca na swoje miejsce.
+   - Całą sekcję przenosisz za uchwyt „⠿” przed jej nazwą, tak samo ze znacznikiem.
+     Sekcję upuszczoną na przycisk innej kategorii w panelu (podświetla się) przenosisz
+     do tamtego okienka. W oknie Przyciski+ są do tego też ↑ ↓.
+   - Przycisk z komendą przeciągniesz też z panelu do otwartego okienka kategorii
+     i z okienka na panel. Przyciski otwierające kategorie zostają w panelu.
    - W trybie edycji kliknięcie przycisku komendy niczego nie wysyła. Usuwanie działa
      od razu, bez pytania; kopią zapasową jest eksport.
 6. **Menu pod prawym kliknięciem** na przycisku (panelu albo okienka kategorii), także
    bez trybu edycji: „Edytuj przycisk” (ten sam formularz co ✎), „Dodaj przycisk obok”
-   (w okienku: w tej samej sekcji), „Usuń przycisk”, „Włącz/Wyłącz tryb edycji”
-   i „Ustawienia Przyciski+”. Menu zamyka wybór, klik poza nim albo Esc.
+   (w okienku: w tej samej sekcji), „Przenieś ›”, „Usuń przycisk”, „Włącz/Wyłącz tryb
+   edycji” i „Ustawienia Przyciski+”. „Przenieś” po najechaniu rozwija listę miejsc:
+   panel albo inne okienka (przycisk trafia na koniec). Między sekcjami tego samego
+   okienka przenosisz przeciąganiem w trybie edycji.
+   Prawy klik na sekcji okienka (poza polami tekstowymi): „Dodaj przycisk w sekcji”,
+   „Przenieś ›” (do innego okienka), „Usuń sekcję”. Menu zamyka wybór, klik poza nim albo Esc.
 7. **Eksport i import**: „Eksportuj plik” zapisuje `przyciski-plus.json`, „Importuj plik”
    wczytuje plik z dysku, „Kopiuj do schowka” kopiuje JSON od razu (bez okienka z tekstem).
    JSON możesz też wkleić w pole i kliknąć „Wczytaj”. Gdy masz już przyciski, import pyta
@@ -85,3 +95,5 @@ Przycisk kategorii bez wybranej (albo usuniętej) kategorii jest nieaktywny.
   plugin je nadpisuje, żeby przyciski były pełne. Jeśli autor klienta zmieni te
   zmienne albo reguły, wygląd trzeba będzie poprawić.
 - Plik wymaga restartu `my-plugins/dev.mjs`, gdy dodajesz plugin po raz pierwszy.
+- Gdy klient pokazuje okno logowania (klasa `auth-open` na `body`), panel i okienka są
+  ukryte. To klasa klienta, którą autor może zmienić.

@@ -114,10 +114,11 @@ function setup() {
     editButton: edit,
   });
   const menu = vi.fn();
-  pops = createCategoryPopovers(document, store, run, () => panel.refresh(), edit, menu);
+  const secMenu = vi.fn();
+  pops = createCategoryPopovers(document, store, run, () => panel.refresh(), edit, menu, secMenu);
   const mainBtn = () => document.querySelector<HTMLButtonElement>('#przyciski-plus-panel [data-id="b1"]')!;
   const pop = () => document.querySelector<HTMLElement>(".pp-pop");
-  return { store, run, pops, panel, mainBtn, pop, edit, menu };
+  return { store, run, pops, panel, mainBtn, pop, edit, menu, secMenu };
 }
 
 afterEach(() => {
@@ -182,7 +183,7 @@ describe("okienka kategorii", () => {
     a.click();
     expect(run).not.toHaveBeenCalled();
     a.dispatchEvent(new Event("dragstart"));
-    b.dispatchEvent(new Event("drop"));
+    b.dispatchEvent(new Event("drop", { bubbles: true }));
     expect(store.get().categories[0].sections[0].buttons.map((x) => x.id)).toEqual(["y", "x"]);
   });
   it("sekcje bez przycisków się nie pokazują", () => {
@@ -248,12 +249,12 @@ describe("okienka kategorii", () => {
     Array.from(pop()!.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "+ Sekcja")!.click();
     const rows = () => pop()!.querySelectorAll<HTMLElement>(".pp-pop-row");
     pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("dragstart"));
-    rows()[1].dispatchEvent(new Event("drop"));
+    rows()[1].dispatchEvent(new Event("drop", { bubbles: true }));
     const secs = store.get().categories[0].sections;
     expect(secs[0].buttons.map((b) => b.id)).toEqual(["y"]);
     expect(secs[1].buttons.map((b) => b.id)).toEqual(["x"]);
     pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="y"]')!.dispatchEvent(new Event("dragstart"));
-    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("drop"));
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("drop", { bubbles: true }));
     expect(store.get().categories[0].sections[1].buttons.map((b) => b.id)).toEqual(["y", "x"]);
   });
   it("zmiana motywu odświeża otwarte okienko (kolory tekstu liczone dla nowego motywu)", () => {
@@ -284,13 +285,126 @@ describe("okienka kategorii", () => {
     expect(grips().length).toBe(2);
     expect(grips()[0].draggable).toBe(true);
     grips()[0].dispatchEvent(new Event("dragstart"));
-    boxes()[1].dispatchEvent(new Event("drop"));
+    boxes()[1].dispatchEvent(new Event("drop", { bubbles: true }));
     expect(ids()).toEqual([second, first]);
     expect(store.get().categories[0].sections[1].buttons.map((b) => b.id)).toEqual(["x", "y"]);
     // upuszczenie przycisku na sekcję nie przenosi sekcji
     pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("dragstart"));
-    boxes()[0].dispatchEvent(new Event("drop"));
+    boxes()[0].dispatchEvent(new Event("drop", { bubbles: true }));
     expect(ids()).toEqual([second, first]);
+  });
+  it("tryb edycji: przycisk z komendą przeciąga się z panelu do okienka i z okienka do panelu", () => {
+    const { mainBtn, pop, store } = setup();
+    store.update((c) => ({ ...c, buttons: [...c.buttons, { id: "m", label: "Mapa", kind: "command", command: "mapa", categoryId: "", color: "", textTone: "" }] }));
+    mainBtn().click();
+    store.setEditMode(true);
+    const panelBtn = (id: string) => document.querySelector<HTMLElement>(`#przyciski-plus-panel [data-id="${id}"]`)!;
+    const popBtn = (id: string) => pop()!.querySelector<HTMLElement>(`.pp-btn[data-btn-id="${id}"]`)!;
+    // panel -> okienko: przed przyciskiem "y"
+    panelBtn("m").dispatchEvent(new Event("dragstart"));
+    const over = new Event("dragover", { bubbles: true, cancelable: true });
+    popBtn("y").dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    popBtn("y").dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    expect(store.get().buttons.map((b) => b.id)).toEqual(["b1"]);
+    expect(store.get().categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["x", "m", "y"]);
+    // okienko -> panel: na przycisk kategorii (przed nim)
+    popBtn("x").dispatchEvent(new Event("dragstart"));
+    panelBtn("b1").dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    expect(store.get().buttons.map((b) => b.id)).toEqual(["x", "b1"]);
+    expect(store.get().buttons[0]).toMatchObject({ kind: "command", command: " echo hp ", color: "#2e7d32" });
+    // okienko -> pusty obszar panelu: na koniec
+    popBtn("y").dispatchEvent(new Event("dragstart"));
+    document.getElementById("przyciski-plus-panel")!.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    expect(store.get().buttons.map((b) => b.id)).toEqual(["x", "b1", "y"]);
+    expect(pop()).not.toBeNull(); // okienko zostaje otwarte
+  });
+  it("w czasie przeciągania puste miejsce ramki panelu przyjmuje upuszczenie (zwykle przepuszcza kliknięcia)", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    const root = document.getElementById("przyciski-plus-panel")!;
+    expect(root.hasAttribute("data-drop")).toBe(false);
+    pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="x"]')!.dispatchEvent(new Event("dragstart", { bubbles: true }));
+    expect(root.hasAttribute("data-drop")).toBe(true);
+    document.body.dispatchEvent(new Event("dragend", { bubbles: true }));
+    expect(root.hasAttribute("data-drop")).toBe(false);
+    const css = document.getElementById("przyciski-plus-style")!.textContent!.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/#przyciski-plus-panel\[data-drop\]\s*\{[^}]*pointer-events:\s*auto/);
+  });
+  it("tryb edycji: przycisk otwierający kategorię nie wchodzi do okienka", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    mainBtn().dispatchEvent(new Event("dragstart"));
+    const btn = pop()!.querySelector<HTMLElement>('.pp-btn[data-btn-id="y"]')!;
+    const over = new Event("dragover", { bubbles: true, cancelable: true });
+    btn.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(false);
+    btn.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    pop()!.querySelector(".pp-pop-row")!.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    expect(store.get().buttons.map((b) => b.id)).toEqual(["b1"]);
+    expect(store.get().categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["x", "y"]);
+  });
+  it("podgląd miejsca: znacznik pokazuje, gdzie trafi przycisk; upuszczenie wstawia go tam", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    const popBtn = (id: string) => pop()!.querySelector<HTMLElement>(`.pp-btn[data-btn-id="${id}"]`)!;
+    popBtn("y").getBoundingClientRect = () => ({ left: 100, top: 0, width: 50, height: 20, right: 150, bottom: 20, x: 100, y: 0, toJSON() {} }) as DOMRect;
+    popBtn("x").dispatchEvent(new Event("dragstart"));
+    popBtn("y").dispatchEvent(new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 140, clientY: 5 }));
+    const ph = pop()!.querySelector(".pp-ph")!;
+    expect(ph).not.toBeNull();
+    expect(ph.previousElementSibling).toBe(popBtn("y"));
+    expect(popBtn("x").classList.contains("pp-hidden")).toBe(true);
+    ph.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    expect(store.get().categories[0].sections[0].buttons.map((b) => b.id)).toEqual(["y", "x"]);
+    expect(document.querySelector(".pp-ph")).toBeNull();
+    expect(pop()!.querySelector('.pp-btn[data-btn-id="x"]')!.classList.contains("pp-landed")).toBe(true);
+  });
+  it("złe miejsce: przycisk kategorii nad okienkiem nie dostaje znacznika", () => {
+    const { mainBtn, pop, store } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    mainBtn().dispatchEvent(new Event("dragstart"));
+    pop()!.querySelector('.pp-btn[data-btn-id="y"]')!.dispatchEvent(new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 1, clientY: 1 }));
+    expect(document.querySelector(".pp-ph")).toBeNull();
+  });
+  it("sekcję upuszczoną na przycisk innej kategorii w panelu przenosi do tej kategorii", () => {
+    const { mainBtn, pop, store } = setup();
+    store.update((c) => ({
+      ...c,
+      buttons: [...c.buttons, { id: "b2", label: "Inne", kind: "category", categoryId: "k2", command: "", color: "", textTone: "" }],
+      categories: [...c.categories, { id: "k2", title: "Inne", sections: [] }],
+    }));
+    mainBtn().click();
+    store.setEditMode(true);
+    const other = document.querySelector<HTMLElement>('#przyciski-plus-panel [data-id="b2"]')!;
+    pop()!.querySelector<HTMLElement>(".pp-sec-grip")!.dispatchEvent(new Event("dragstart"));
+    // na własny przycisk kategorii: nie
+    const own = new Event("dragover", { bubbles: true, cancelable: true });
+    mainBtn().dispatchEvent(own);
+    expect(own.defaultPrevented).toBe(false);
+    const over = new Event("dragover", { bubbles: true, cancelable: true });
+    other.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    expect(other.classList.contains("pp-target")).toBe(true);
+    other.dispatchEvent(new Event("drop", { bubbles: true, cancelable: true }));
+    expect(store.get().categories[0].sections).toHaveLength(0);
+    expect(store.get().categories[1].sections.map((s) => s.id)).toEqual(["s1"]);
+  });
+  it("prawy klik na sekcji (poza polami) otwiera menu sekcji", () => {
+    const { mainBtn, pop, store, secMenu } = setup();
+    mainBtn().click();
+    store.setEditMode(true);
+    const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 7, clientY: 8 });
+    pop()!.querySelector(".pp-pop-sec-head")!.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(secMenu).toHaveBeenCalledWith("k1", "s1", 7, 8);
+    const input = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    pop()!.querySelector(".pp-pop-sec-input")!.dispatchEvent(input);
+    expect(input.defaultPrevented).toBe(false);
   });
   it("poza trybem edycji sekcje nie mają uchwytu", () => {
     const { mainBtn, pop } = setup();

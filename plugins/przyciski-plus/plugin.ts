@@ -1,6 +1,6 @@
 import type { PluginApi, PluginInfo } from "@arkadia/plugin-types";
 import { createButtonEditor, type ButtonEditor } from "./src/buttonEditor";
-import { buttonMenuItems } from "./src/buttonMenu";
+import { buttonMenuItems, sectionMenuItems } from "./src/buttonMenu";
 import { createCategoryPopovers, type CategoryPopovers } from "./src/categoryPopover";
 import { createContextMenu } from "./src/contextMenu";
 import { createEditorContent } from "./src/editorWindow";
@@ -12,7 +12,7 @@ import { createStore } from "./src/store";
 
 export const stableId = "przyciski-plus";
 
-const VERSION = "0.6.3";
+const VERSION = "0.8.0";
 let cleanup: Array<() => void> = [];
 
 export async function init(api: PluginApi): Promise<PluginInfo> {
@@ -33,6 +33,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   let openSettings = () => {};
   const buttonMenu = (t: Parameters<ButtonEditor["open"]>[0], x: number, y: number) =>
     menu.show(x, y, buttonMenuItems(t, { store, edit: editButton, openSettings: () => openSettings() }));
+  const sectionMenu = (catId: string, secId: string, x: number, y: number) =>
+    menu.show(x, y, sectionMenuItems(catId, secId, { store, edit: editButton, openSettings: () => openSettings() }));
   const panel = createPanel(document, store, {
     runCommand: run,
     toggleCategory: (categoryId, buttonId) => popovers?.toggle(categoryId, buttonId),
@@ -44,7 +46,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     editButton,
     buttonMenu,
   });
-  popovers = createCategoryPopovers(document, store, run, () => panel.refresh(), editButton, buttonMenu);
+  popovers = createCategoryPopovers(document, store, run, () => panel.refresh(), editButton, buttonMenu, sectionMenu);
   // Formularz przycisku leży w warstwie okienek kategorii (nad panelem).
   editor = createButtonEditor(api, document, store, () => document.getElementById(POPOVERS_ID));
   cleanup = [() => menu.destroy(), () => editor?.destroy(), () => popovers?.destroy(), () => panel.destroy(), () => editorStyle.remove()];

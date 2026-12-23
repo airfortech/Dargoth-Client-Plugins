@@ -1,7 +1,8 @@
 import type { Rect } from "../../../shared/placement";
 import { anchorCol, anchorRow, measure } from "../../../shared/placement";
 import { frameOf, refRect } from "./layout";
-import type { Category, PopupSide } from "./model";
+import type { Category, Config, PopupSide } from "./model";
+import { clearPlaceholder, endDrag, phIndex, placeholder, startDrag, track } from "./dnd";
 import type { EditTarget } from "./buttonEditor";
 import * as ops from "./editorOps";
 import { newId } from "./model";
@@ -125,6 +126,7 @@ export function createCategoryPopovers(
   onToggle: () => void,
   editButton: (t: EditTarget) => void,
   buttonMenu?: (t: EditTarget, x: number, y: number) => void,
+  sectionMenu?: (catId: string, secId: string, x: number, y: number) => void,
 ): CategoryPopovers {
   doc.getElementById(POPOVERS_ID)?.remove();
   const layer = doc.createElement("div");
@@ -132,9 +134,6 @@ export function createCategoryPopovers(
   doc.body.appendChild(layer);
 
   const open = new Map<string, { el: HTMLElement; buttonId: string }>();
-  let drag: { sec: string; i: number } | null = null;
-  // Przeciągana sekcja (za uchwyt ⠿): indeks w kategorii. Osobno od przeciąganego przycisku.
-  let dragSec: number | null = null;
 
   const close = (categoryId: string) => {
     open.get(categoryId)?.el.remove();
@@ -164,13 +163,87 @@ export function createCategoryPopovers(
     b.addEventListener("click", onClick);
     return b;
   };
-  /** Upuszczenie przeciąganego przycisku na pozycję `toIdx` sekcji `toSec` (także innej). */
-  const dropTo = (catId: string, toSec: string, toIdx: number) => {
-    const d = drag;
-    drag = null;
-    if (!d) return;
-    if (d.sec === toSec && d.i === toIdx) return;
-    store.update((c) => ops.moveCatButtonTo(c, catId, d.sec, d.i, toSec, toIdx));
+  /**
+   * Czy przeciągany przycisk może trafić do okienka: przycisk z okienka albo przycisk panelu
+   * z komendą (przycisk otwierający kategorię nie).
+   */
+  const canDrop = (): boolean => {
+    const d = store.drag;
+    if (!d) return false;
+    if (d.kind === "section") return false;
+    return d.kind === "cat" || store.get().buttons.find((b) => b.id === d.id)?.kind === "command";
+  };
+  /** Zmiana po upuszczeniu: upuszczony element rysuje się z rozbłyskiem. */
+  const commit = (id: string, fn: (c: Config) => Config) => {
+    store.drag = null;
+    endDrag(doc);
+    store.landed = id;
+    store.update(fn);
+    store.landed = null;
+  };
+
+  /**
+   * Przeciąganie nad okienkiem: znacznik pokazuje miejsce przycisku (w sekcji pod wskaźnikiem)
+   * albo sekcji (między sekcjami). Przycisk, który nie może tu trafić, nie dostaje znacznika.
+   */
+  const attachDnd = (el: HTMLElement, catId: string) => {
+    el.addEventListener("dragover", (e) => {
+      const d = store.drag;
+      if (!store.editMode || !d) return;
+      const t = e.target as Element;
+      const body = el.querySelector<HTMLElement>(".pp-pop-body");
+      if (!body) return;
+      if (d.kind === "section") {
+        if (d.catId !== catId) return clearPlaceholder(doc);
+        e.preventDefault();
+        track(doc, { container: body, sel: ".pp-pop-sec", axis: "y", kind: "sec", endBefore: body.querySelector(":scope > .pp-sec-new") }, t, e.clientX, e.clientY);
+        return;
+      }
+      if (!canDrop()) return clearPlaceholder(doc);
+      e.preventDefault();
+      const row = t.closest<HTMLElement>(".pp-pop-row") ?? t.closest(".pp-pop-sec")?.querySelector<HTMLElement>(".pp-pop-row");
+      if (row) track(doc, { container: row, sel: ".pp-btn", axis: "x", kind: "btn" }, t, e.clientX, e.clientY);
+    });
+    el.addEventListener("drop", (e) => {
+      const d = store.drag;
+      if (!store.editMode || !d) return;
+      e.preventDefault();
+      const t = e.target as Element;
+      const cat = store.get().categories.find((c) => c.id === catId);
+      const body = el.querySelector<HTMLElement>(".pp-pop-body");
+      if (!cat || !body) return;
+      if (d.kind === "section") {
+        const from = cat.sections.findIndex((x) => x.id === d.secId);
+        let to = phIndex(doc, body, ".pp-pop-sec");
+        if (to === null) {
+          // Bez znacznika (bez zdarzeń dragover): miejsce sekcji pod wskaźnikiem.
+          const box = t.closest<HTMLElement>(".pp-pop-sec");
+          const i = box ? cat.sections.findIndex((x) => x.id === box.dataset.secId) : -1;
+          to = i < 0 ? null : i;
+        }
+        const at = to;
+        if (from < 0 || at === null) return;
+        commit(d.secId, (c) => ops.moveSectionTo(c, catId, from, at));
+        return;
+      }
+      if (!canDrop()) return;
+      const ph = placeholder(doc);
+      let dest: { secId: string; index: number } | null = null;
+      const phRow = ph?.parentElement;
+      if (phRow && el.contains(phRow) && phRow.dataset.secId) dest = { secId: phRow.dataset.secId, index: phIndex(doc, phRow, ".pp-btn") ?? 0 };
+      else {
+        const row = t.closest<HTMLElement>(".pp-pop-row");
+        const sec = row ? cat.sections.find((x) => x.id === row.dataset.secId) : undefined;
+        const btn = t.closest<HTMLElement>(".pp-btn[data-btn-id]");
+        if (sec) {
+          const i = btn ? sec.buttons.findIndex((x) => x.id === btn.dataset.btnId) : -1;
+          dest = { secId: sec.id, index: i < 0 ? sec.buttons.length : i };
+        }
+      }
+      if (!dest) return;
+      const to = dest;
+      commit(d.id, (c) => ops.moveButtonTo(c, d, { kind: "cat", catId, secId: to.secId, index: to.index }));
+    });
   };
 
   const fill = (el: HTMLElement, cat: Category) => {
@@ -213,39 +286,35 @@ export function createCategoryPopovers(
       empty.textContent = edit ? "Brak sekcji. Dodaj sekcję niżej." : "Brak przycisków. Dodaj je w trybie edycji albo w oknie Przyciski+.";
       body.appendChild(empty);
     }
-    sections.forEach((sec, secIdx) => {
+    sections.forEach((sec) => {
       const box = doc.createElement("div");
       box.className = "pp-pop-sec";
-      if (edit) {
-        // Upuszczenie przeciąganej sekcji na tę: sekcja trafia na jej miejsce.
-        box.addEventListener("dragover", (e) => {
-          if (dragSec === null) return;
-          e.preventDefault();
-          box.classList.add("pp-over");
-        });
-        box.addEventListener("dragleave", () => box.classList.remove("pp-over"));
-        box.addEventListener("drop", (e) => {
-          box.classList.remove("pp-over");
-          const from = dragSec;
-          if (from === null) return;
+      box.dataset.secId = sec.id;
+      if (sec.id === store.landed) box.classList.add("pp-landed");
+      // Prawy klik na sekcji (poza polami tekstowymi i przyciskami): menu sekcji.
+      if (sectionMenu)
+        box.addEventListener("contextmenu", (e) => {
+          if ((e.target as Element).closest("input, textarea")) return;
           e.preventDefault();
           e.stopPropagation();
-          dragSec = null;
-          drag = null;
-          if (from !== secIdx) store.update((c) => ops.moveSectionTo(c, cat.id, from, secIdx));
+          sectionMenu(cat.id, sec.id, e.clientX, e.clientY);
         });
+      if (edit) {
         const grip = doc.createElement("span");
         grip.className = "pp-sec-grip";
         grip.textContent = "⠿";
         grip.title = "Przeciągnij, żeby przenieść sekcję";
         grip.draggable = true;
         grip.addEventListener("dragstart", (e) => {
-          dragSec = secIdx;
-          drag = null;
-          (e as DragEvent).dataTransfer?.setData("text/plain", `sekcja-${secIdx}`);
-        });
-        grip.addEventListener("dragend", () => {
-          dragSec = null;
+          store.drag = { kind: "section", catId: cat.id, secId: sec.id };
+          startDrag(box);
+          const dt = (e as DragEvent).dataTransfer;
+          if (dt) {
+            dt.effectAllowed = "move";
+            dt.setData("text/plain", sec.title || "sekcja");
+            // Pod kursorem cała sekcja, nie sam uchwyt.
+            dt.setDragImage?.(box, 12, 12);
+          }
         });
         const row = doc.createElement("div");
         row.className = "pp-pop-sec-head";
@@ -268,15 +337,7 @@ export function createCategoryPopovers(
       }
       const row = doc.createElement("div");
       row.className = "pp-pop-row";
-      if (edit) {
-        // Upuszczenie na pusty obszar sekcji: przycisk na koniec tej sekcji.
-        row.addEventListener("dragover", (e) => e.preventDefault());
-        row.addEventListener("drop", (e) => {
-          if (e.target !== row || dragSec !== null) return;
-          e.preventDefault();
-          dropTo(cat.id, sec.id, sec.buttons.length);
-        });
-      }
+      row.dataset.secId = sec.id;
       sec.buttons.forEach((b, i) => {
         const btn = doc.createElement("button");
         btn.type = "button";
@@ -284,6 +345,7 @@ export function createCategoryPopovers(
         btn.textContent = b.label || "(bez nazwy)";
         btn.title = b.command;
         btn.dataset.btnId = b.id;
+        if (b.id === store.landed) btn.classList.add("pp-landed");
         applyButtonColor(btn, [b.color, config.settings.buttonColor], read, b.textTone);
         btn.addEventListener("click", () => {
           if (store.editMode) return;
@@ -295,21 +357,13 @@ export function createCategoryPopovers(
           addPen(doc, btn, () => editButton({ kind: "cat", catId: cat.id, secId: sec.id, id: b.id }));
           btn.draggable = true;
           btn.addEventListener("dragstart", (e) => {
-            dragSec = null;
-            drag = { sec: sec.id, i };
-            (e as DragEvent).dataTransfer?.setData("text/plain", String(i));
-          });
-          btn.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            btn.classList.add("pp-over");
-          });
-          btn.addEventListener("dragleave", () => btn.classList.remove("pp-over"));
-          btn.addEventListener("drop", (e) => {
-            if (dragSec !== null) return; // sekcję upuszcza się na całą sekcję
-            e.preventDefault();
-            e.stopPropagation();
-            btn.classList.remove("pp-over");
-            dropTo(cat.id, sec.id, i);
+            store.drag = { kind: "cat", catId: cat.id, secId: sec.id, id: b.id };
+            startDrag(btn);
+            const dt = (e as DragEvent).dataTransfer;
+            if (dt) {
+              dt.effectAllowed = "move";
+              dt.setData("text/plain", b.label);
+            }
           });
         }
         row.appendChild(btn);
@@ -388,6 +442,7 @@ export function createCategoryPopovers(
         el.setAttribute("role", "dialog");
         el.setAttribute("aria-label", cat.title || "Kategoria");
         layer.appendChild(el);
+        attachDnd(el, categoryId);
         open.set(categoryId, { el, buttonId });
         fill(el, cat);
       }

@@ -129,3 +129,66 @@ export const moveSection = (c: Config, catId: string, secId: string, delta: numb
   const i = c.categories.find((x) => x.id === catId)?.sections.findIndex((s) => s.id === secId) ?? -1;
   return i < 0 ? c : moveSectionTo(c, catId, i, i + delta);
 };
+
+/** Przycisk: w panelu albo w sekcji kategorii. */
+export type ButtonRef = { kind: "main"; id: string } | { kind: "cat"; catId: string; secId: string; id: string };
+/** Miejsce dla przycisku: pozycja w panelu albo w sekcji kategorii. */
+export type ButtonPlace = { kind: "main"; index: number } | { kind: "cat"; catId: string; secId: string; index: number };
+
+const insertAt = <T>(list: T[], index: number, item: T): T[] => {
+  const out = list.slice();
+  out.splice(Math.max(0, Math.min(index, out.length)), 0, item);
+  return out;
+};
+
+/**
+ * Przenosi przycisk na wskazane miejsce: w panelu, w kategorii, z panelu do kategorii
+ * i odwrotnie. Do kategorii trafiają tylko przyciski z komendą (nie te, które otwierają
+ * okienko kategorii). Gdy źródła albo celu nie ma: konfiguracja bez zmian.
+ */
+export const moveButtonTo = (c: Config, src: ButtonRef, dest: ButtonPlace): Config => {
+  if (src.kind === "main") {
+    const i = c.buttons.findIndex((b) => b.id === src.id);
+    if (i < 0) return c;
+    if (dest.kind === "main") return { ...c, buttons: moveItem(c.buttons, i, dest.index) };
+    const b = c.buttons[i];
+    const sec = c.categories.find((x) => x.id === dest.catId)?.sections.find((s) => s.id === dest.secId);
+    if (b.kind !== "command" || !sec) return c;
+    const moved = { id: b.id, label: b.label, command: b.command, color: b.color, textTone: b.textTone };
+    const out = { ...c, buttons: c.buttons.filter((x) => x.id !== b.id) };
+    return mapCat(out, dest.catId, (x) => ({ ...x, sections: x.sections.map((s) => (s.id === dest.secId ? { ...s, buttons: insertAt(s.buttons, dest.index, moved) } : s)) }));
+  }
+  const from = c.categories.find((x) => x.id === src.catId)?.sections.find((s) => s.id === src.secId);
+  const i = from?.buttons.findIndex((b) => b.id === src.id) ?? -1;
+  if (!from || i < 0) return c;
+  if (dest.kind === "cat") {
+    if (dest.catId === src.catId) return moveCatButtonTo(c, src.catId, src.secId, i, dest.secId, dest.index);
+    const sec = c.categories.find((x) => x.id === dest.catId)?.sections.find((s) => s.id === dest.secId);
+    if (!sec) return c;
+    const b = from.buttons[i];
+    const out = removeCatButton(c, src.catId, src.secId, b.id);
+    return mapCat(out, dest.catId, (x) => ({ ...x, sections: x.sections.map((s) => (s.id === dest.secId ? { ...s, buttons: insertAt(s.buttons, dest.index, b) } : s)) }));
+  }
+  const b = from.buttons[i];
+  const moved: MainButton = { id: b.id, label: b.label, kind: "command", command: b.command, categoryId: "", color: b.color, textTone: b.textTone };
+  return { ...removeCatButton(c, src.catId, src.secId, b.id), buttons: insertAt(c.buttons, dest.index, moved) };
+};
+
+/** Przenosi przycisk na koniec pierwszej sekcji kategorii (kategoria bez sekcji dostaje nową). */
+export const moveToCategoryEnd = (c: Config, src: ButtonRef, catId: string): Config => {
+  if (src.kind === "main" && c.buttons.find((b) => b.id === src.id)?.kind !== "command") return c;
+  const cat = c.categories.find((x) => x.id === catId);
+  if (!cat) return c;
+  const withSec = cat.sections.length > 0 ? c : addSection(c, catId);
+  const sec = withSec.categories.find((x) => x.id === catId)!.sections[0];
+  const next = moveButtonTo(withSec, src, { kind: "cat", catId, secId: sec.id, index: sec.buttons.length });
+  return next === withSec ? c : next;
+};
+
+/** Przenosi sekcję (z przyciskami) do innej kategorii: na pozycję `index` albo na koniec. */
+export const moveSectionToCategory = (c: Config, fromCat: string, secId: string, toCat: string, index = Infinity): Config => {
+  const sec = c.categories.find((x) => x.id === fromCat)?.sections.find((s) => s.id === secId);
+  if (!sec || fromCat === toCat || !c.categories.some((x) => x.id === toCat)) return c;
+  const out = removeSection(c, fromCat, secId);
+  return mapCat(out, toCat, (x) => ({ ...x, sections: insertAt(x.sections, index, sec) }));
+};

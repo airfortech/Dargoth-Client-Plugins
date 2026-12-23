@@ -29,6 +29,7 @@ const BTN_ACTIVE = `filter: brightness(.92); transform: translateY(1px);`;
 export const PANEL_CSS = `
 #${PANEL_ID} { z-index: 900; box-sizing: border-box; pointer-events: none; }
 #${PANEL_ID} > * { pointer-events: auto; }
+#${PANEL_ID}[data-drop] { pointer-events: auto; }
 #${PANEL_ID} .pp-btn { ${BTN} }
 #${PANEL_ID} .pp-btn:hover:not([disabled]) { ${BTN_HOVER} }
 #${PANEL_ID} .pp-btn:active:not([disabled]) { ${BTN_ACTIVE} }
@@ -36,7 +37,6 @@ export const PANEL_CSS = `
 #${PANEL_ID} .pp-btn[disabled] { opacity: .5; cursor: not-allowed; }
 #${PANEL_ID}[data-edit] { outline: 1px dashed color-mix(in srgb, var(--theme-accent, #6da7da) 70%, transparent); outline-offset: 3px; }
 #${PANEL_ID}[data-edit] .pp-btn { cursor: grab; }
-#${PANEL_ID} .pp-over { outline: 2px solid var(--theme-accent, #6da7da); outline-offset: 1px; }
 #${PANEL_ID} .pp-hint { font-size: 12px; opacity: .75; padding: 2px 6px; color: var(--popup-text); }
 
 /* Uchwyty trybu edycji leżą poza ramką (position: absolute), więc nie przestawiają przycisków. */
@@ -105,7 +105,6 @@ body.theme-forged #${POPOVERS_ID} .pp-pop-body { margin: 0 5px 5px; border-radiu
 #${POPOVERS_ID} .pp-pop-sec-head { display: flex; align-items: center; gap: 4px; }
 #${POPOVERS_ID} .pp-sec-grip { flex: none; cursor: grab; user-select: none; padding: 0 2px; font-size: 14px; line-height: 1; color: var(--popup-text-subtle); }
 #${POPOVERS_ID} .pp-sec-grip:hover { color: var(--theme-accent, #6da7da); }
-#${POPOVERS_ID} .pp-pop-sec.pp-over { outline: 2px dashed var(--theme-accent, #6da7da); outline-offset: 2px; border-radius: 4px; }
 #${POPOVERS_ID} .pp-pop-sec-input, #${POPOVERS_ID} .pp-pop-title-input { flex: 1 1 auto; min-width: 0; height: 24px; font-size: 12px; box-sizing: border-box; }
 #${POPOVERS_ID} .pp-pop-title-input { position: relative; z-index: 4; }
 #${POPOVERS_ID}[data-edit] .pp-pop-row { min-height: 26px; border: 1px dashed color-mix(in srgb, var(--theme-accent, #6da7da) 35%, transparent); border-radius: 4px; padding: 2px; }
@@ -125,6 +124,11 @@ body.theme-forged #${POPOVERS_ID} .pp-pop-body { margin: 0 5px 5px; border-radiu
 #${POPOVERS_ID} .pp-menu-item:hover, #${POPOVERS_ID} .pp-menu-item:focus-visible { background: color-mix(in srgb, var(--theme-accent, #6da7da) 22%, transparent); }
 #${POPOVERS_ID} .pp-menu-item.is-danger { color: var(--theme-danger, #de5555); }
 #${POPOVERS_ID} .pp-menu-item.is-danger:hover { background: color-mix(in srgb, var(--theme-danger, #de5555) 22%, transparent); }
+/* Pozycja z podmenu („Przenieś”): strzałka, podświetlona, gdy podmenu jest rozwinięte. */
+#${POPOVERS_ID} .pp-menu-item.has-sub { display: flex; align-items: center; gap: 16px; }
+#${POPOVERS_ID} .pp-menu-item.has-sub::after { content: "›"; margin-left: auto; font-size: 15px; line-height: 1; color: var(--popup-text-subtle, currentColor); }
+#${POPOVERS_ID} .pp-menu-item[aria-expanded="true"] { background: color-mix(in srgb, var(--theme-accent, #6da7da) 22%, transparent); }
+#${POPOVERS_ID} .pp-submenu { z-index: 4; max-height: 60vh; overflow-y: auto; }
 /* Formularz przycisku (tryb edycji): okno w stylu okien klienta, nad okienkami kategorii. */
 #${POPOVERS_ID} .pp-edit { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: 2; width: 290px; min-height: 0; overflow: visible; }
 #${POPOVERS_ID} .pp-edit-body {
@@ -142,5 +146,37 @@ body.theme-forged #${POPOVERS_ID} .pp-edit-body { margin: 0 5px 5px; border-radi
 #${POPOVERS_ID} .pp-btn:hover { ${BTN_HOVER} }
 #${POPOVERS_ID} .pp-btn:active { ${BTN_ACTIVE} }
 #${POPOVERS_ID}[data-edit] .pp-btn { cursor: grab; }
-#${POPOVERS_ID} .pp-over { outline: 2px solid var(--theme-accent, #6da7da); outline-offset: 1px; }
+
+/* Przeciąganie w trybie edycji: znacznik miejsca (.pp-ph) świeci kolorem akcentu motywu,
+   przeciągany element znika ze swojego miejsca, a upuszczony krótko rozbłyska. */
+#${PANEL_ID} .pp-ph, #${POPOVERS_ID} .pp-ph {
+  flex: none; box-sizing: border-box; border-radius: 4px; pointer-events: auto;
+  border: 1px dashed var(--theme-accent, #6da7da);
+  background: color-mix(in srgb, var(--theme-accent, #6da7da) 16%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--theme-accent, #6da7da) 40%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--theme-accent, #6da7da) 25%, transparent);
+  animation: pp-ph-in 160ms ease-out, pp-ph-pulse 1.1s ease-in-out 160ms infinite alternate;
+}
+#${POPOVERS_ID} .pp-ph--sec { width: auto; border-width: 2px; }
+#${PANEL_ID} .pp-drag-src.pp-hidden, #${POPOVERS_ID} .pp-drag-src.pp-hidden { display: none; }
+#${PANEL_ID} .pp-btn.pp-target {
+  border-color: var(--theme-accent, #6da7da);
+  box-shadow: 0 0 0 2px var(--theme-accent, #6da7da), 0 0 14px color-mix(in srgb, var(--theme-accent, #6da7da) 70%, transparent);
+  filter: brightness(1.2);
+}
+#${PANEL_ID} .pp-landed, #${POPOVERS_ID} .pp-landed { animation: pp-landed 650ms ease-out; }
+@keyframes pp-ph-in { from { opacity: 0; transform: scale(.85); } }
+@keyframes pp-ph-pulse {
+  to { background: color-mix(in srgb, var(--theme-accent, #6da7da) 26%, transparent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--theme-accent, #6da7da) 65%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--theme-accent, #6da7da) 35%, transparent); }
+}
+@keyframes pp-landed {
+  from { box-shadow: 0 0 0 2px var(--theme-accent, #6da7da), 0 0 16px color-mix(in srgb, var(--theme-accent, #6da7da) 80%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #${PANEL_ID} .pp-ph, #${POPOVERS_ID} .pp-ph, #${PANEL_ID} .pp-landed, #${POPOVERS_ID} .pp-landed { animation: none; }
+}
+/* Okno logowania klienta (body.auth-open): panel i okienka chowają się pod nim. */
+body.auth-open #${PANEL_ID}, body.auth-open #${POPOVERS_ID} { visibility: hidden; }
 `;

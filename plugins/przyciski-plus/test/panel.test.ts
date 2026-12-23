@@ -91,6 +91,12 @@ describe("panel", () => {
     expect(menu).toHaveBeenCalledWith({ kind: "main", id: "a" }, 30, 40);
     expect(run).not.toHaveBeenCalled();
   });
+  it("przy oknie logowania klienta (body.auth-open) panel i okienka są ukryte", () => {
+    const { root } = setup(cfg);
+    const css = document.getElementById("przyciski-plus-style")!.textContent!.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/body\.auth-open #przyciski-plus-panel, body\.auth-open #przyciski-plus-popovers \{ visibility: hidden; \}/);
+    expect(root().style.visibility).toBe(""); // styl na elemencie nie nadpisuje reguły
+  });
   it("poza trybem edycji nie ma znaczków ✎", () => {
     const { root } = setup(cfg);
     expect(root().querySelector(".pp-pen")).toBeNull();
@@ -102,7 +108,7 @@ describe("panel", () => {
     (btns[0] as HTMLButtonElement).click();
     expect(run).not.toHaveBeenCalled();
     btns[0].dispatchEvent(new Event("dragstart"));
-    btns[2].dispatchEvent(new Event("drop"));
+    btns[2].dispatchEvent(new Event("drop", { bubbles: true }));
     expect(store.get().buttons.map((b) => b.id)).toEqual(["b", "c", "a", "d"]);
   });
   it("uchwyty trybu edycji leżą poza listą przycisków i nie zmieniają ich kolejności", () => {

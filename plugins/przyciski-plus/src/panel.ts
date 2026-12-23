@@ -3,9 +3,9 @@ import { buttonVars, type TextTone, type VarReader } from "./colors";
 import { anchorFromRect, fitFrame, frameLimits, frameOf, panelStyle, refRect, sizeFromPx, type PanelMeasure } from "./layout";
 import { PANEL_CSS, PANEL_ID, PANEL_STYLE_ID } from "./panelCss";
 import type { EditTarget } from "./buttonEditor";
-import { addMainButton } from "./editorOps";
-import { newId } from "./model";
-import { moveItem } from "./reorder";
+import { clearPlaceholder, endDrag, phIndex, startDrag, track } from "./dnd";
+import { addMainButton, moveButtonTo, moveSectionToCategory } from "./editorOps";
+import { newId, type Config, type MainButton } from "./model";
 import type { Store } from "./store";
 
 export interface PanelActions {
@@ -73,8 +73,89 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
   root.id = PANEL_ID;
   doc.body.appendChild(root);
 
-  let dragFrom = -1;
   let dragging = false;
+
+  const axis = () => (store.get().settings.orientation === "vertical" ? "y" : "x");
+  const clearTargets = () => root.querySelectorAll(".pp-target").forEach((e) => e.classList.remove("pp-target"));
+  /** Przycisk innej kategorii pod wskaźnikiem, gdy przeciągana jest sekcja (tam ją można upuścić). */
+  const sectionTarget = (target: EventTarget | null): MainButton | undefined => {
+    const d = store.drag;
+    if (d?.kind !== "section") return undefined;
+    const el = (target as Element | null)?.closest?.<HTMLElement>(".pp-btn");
+    const c = store.get();
+    const b = el ? c.buttons.find((x) => x.id === el.dataset.id) : undefined;
+    return b && b.kind === "category" && b.categoryId !== d.catId && c.categories.some((x) => x.id === b.categoryId) ? b : undefined;
+  };
+  /** Zmiana po upuszczeniu: upuszczony element rysuje się z rozbłyskiem. */
+  const commit = (id: string, fn: (c: Config) => Config) => {
+    store.drag = null;
+    endDrag(doc);
+    root.removeAttribute("data-drop");
+    store.landed = id;
+    store.update(fn);
+    store.landed = null;
+  };
+
+  // Przeciąganie nad panelem: znacznik pokazuje miejsce przycisku; sekcję można upuścić
+  // tylko na przycisk innej kategorii (podświetlony), gdzie indziej nic się nie dzieje.
+  root.addEventListener("dragover", (e) => {
+    const d = store.drag;
+    if (!store.editMode || !d) return;
+    if (d.kind === "section") {
+      clearPlaceholder(doc);
+      clearTargets();
+      const b = sectionTarget(e.target);
+      if (!b) return;
+      e.preventDefault();
+      root.querySelector(`.pp-btn[data-id="${b.id}"]`)?.classList.add("pp-target");
+      return;
+    }
+    e.preventDefault();
+    track(doc, { container: root, sel: ".pp-btn", axis: axis(), kind: "btn" }, e.target as Element, e.clientX, e.clientY);
+  });
+  root.addEventListener("drop", (e) => {
+    const d = store.drag;
+    if (!store.editMode || !d) return;
+    e.preventDefault();
+    clearTargets();
+    if (d.kind === "section") {
+      const b = sectionTarget(e.target);
+      if (b) commit(d.secId, (c) => moveSectionToCategory(c, d.catId, d.secId, b.categoryId));
+      return;
+    }
+    // Miejsce znacznika; bez niego (np. bez zdarzeń dragover) przycisk pod wskaźnikiem albo koniec.
+    let index = phIndex(doc, root, ".pp-btn");
+    if (index === null) {
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>(".pp-btn");
+      const i = el ? store.get().buttons.findIndex((b) => b.id === el.dataset.id) : -1;
+      index = i < 0 ? store.get().buttons.length : i;
+    }
+    const at = index;
+    commit(d.id, (c) => moveButtonTo(c, d, { kind: "main", index: at }));
+  });
+  // Puste miejsce ramki zwykle przepuszcza kliknięcia do okna gry (pointer-events: none);
+  // w czasie przeciągania (z panelu albo z okienka) przyjmuje upuszczenie.
+  const onDragStart = () => {
+    if (store.editMode && store.drag) root.setAttribute("data-drop", "");
+  };
+  const onDragEnd = () => {
+    root.removeAttribute("data-drop");
+    clearTargets();
+    endDrag(doc);
+    store.drag = null;
+  };
+  // Poza panelem i okienkami kategorii nie ma gdzie upuścić: znacznik znika, element wraca.
+  const onDragOver = (e: Event) => {
+    if (!store.drag) return;
+    const t = e.target as Element | null;
+    if (t && (root.contains(t) || t.closest?.(".pp-pop"))) return;
+    clearPlaceholder(doc);
+    clearTargets();
+  };
+  doc.addEventListener("dragstart", onDragStart);
+  doc.addEventListener("dragend", onDragEnd);
+  doc.addEventListener("drop", onDragEnd);
+  doc.addEventListener("dragover", onDragOver);
 
   const placeHandle = () => {
     // Pasek narzędzi nad ramką; gdy nad nią nie ma miejsca, pod nią.
@@ -245,6 +326,7 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
       if (b.kind === "category" && !category) el.disabled = true;
       if (category) el.setAttribute("aria-expanded", String(actions.isCategoryOpen(category.id)));
       if (b.kind === "command") el.title = b.command;
+      if (b.id === store.landed) el.classList.add("pp-landed");
 
       el.addEventListener("click", () => {
         // W trybie edycji przycisk kategorii otwiera okienko (żeby edytować jego zawartość), komenda nic nie wysyła.
@@ -262,21 +344,13 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
         addPen(doc, el, () => actions.editButton({ kind: "main", id: b.id }));
         el.draggable = true;
         el.addEventListener("dragstart", (e) => {
-          dragFrom = i;
-          (e as DragEvent).dataTransfer?.setData("text/plain", String(i));
-        });
-        el.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          el.classList.add("pp-over");
-        });
-        el.addEventListener("dragleave", () => el.classList.remove("pp-over"));
-        el.addEventListener("drop", (e) => {
-          e.preventDefault();
-          el.classList.remove("pp-over");
-          const from = dragFrom;
-          dragFrom = -1;
-          if (from < 0 || from === i) return;
-          store.update((c) => ({ ...c, buttons: moveItem(c.buttons, from, i) }));
+          store.drag = { kind: "main", id: b.id };
+          startDrag(el);
+          const dt = (e as DragEvent).dataTransfer;
+          if (dt) {
+            dt.effectAllowed = "move";
+            dt.setData("text/plain", b.label);
+          }
         });
       }
       root.appendChild(el);
@@ -291,7 +365,7 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
   // Zmiana motywu zmienia kolory z palety motywu: wtedy rysujemy przyciski od nowa.
   let themeClass = doc.body.className;
   const reposition = () => {
-    if (dragging) return;
+    if (dragging || store.drag) return;
     if (doc.body.className !== themeClass) {
       themeClass = doc.body.className;
       render();
@@ -318,6 +392,10 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     destroy() {
       clearInterval(timer);
       ro?.disconnect();
+      doc.removeEventListener("dragstart", onDragStart);
+      doc.removeEventListener("dragend", onDragEnd);
+      doc.removeEventListener("drop", onDragEnd);
+      doc.removeEventListener("dragover", onDragOver);
       off();
       root.remove();
       style.remove();
