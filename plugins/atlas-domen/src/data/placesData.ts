@@ -1,8 +1,7 @@
 import type { PlaceDef } from "../places";
 
-// Położenia w pikselach grafiki mapy (1920x1165). Źródła i metody:
-// docs/mapa-podrozy-punkty.md w głównym repozytorium.
-//   known    - punkt naniesiony przez gracza (dawny skrypt Mudleta albo tryb edycji)
+// Położenia w pikselach grafiki mapy (1920x1165).
+//   known    - punkt naniesiony ręcznie (przez autora albo w trybie edycji)
 //   printed  - ikona miasta wydrukowana na grafice
 //   approx   - położenie przybliżone (czasy przejazdu albo mapa gry)
 //   unplaced - bez położenia; gracz może je postawić w trybie edycji

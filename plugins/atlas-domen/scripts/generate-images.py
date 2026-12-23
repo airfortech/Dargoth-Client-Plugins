@@ -1,13 +1,14 @@
 """Grafiki map (wersje bez nazw miast, 3840x2330) -> src/data/mapImages.ts (WebP jako data URL).
 
 Katalog pluginów przyjmuje tylko importy .ts/.js/.json, więc grafiki są
-w kodzie. Uruchom raz (yarn images); wynik jest w repozytorium.
+w kodzie. Źródła są w katalogu maps/ pluginu. Uruchom raz (yarn images);
+wynik jest w repozytorium.
 """
 import base64, io, os
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "../../../../mudlet-settings/maps/final")
+SRC = os.path.join(HERE, "../maps")
 OUT = os.path.join(HERE, "../src/data/mapImages.ts")
 MAPS = {"ishtar": "ishtar.png", "stary": "old-world.png"}
 # Grafika ma 2x rozdzielczość układu współrzędnych punktów (1920x1165).
