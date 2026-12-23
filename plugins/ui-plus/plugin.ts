@@ -1,5 +1,7 @@
 import type { PluginApi, PluginInfo } from "@arkadia/plugin-types";
-import { sanitize, sanitizeCollapsed, sanitizeFold, type FoldMode, type Collapsed, type Settings } from "./src/settings";
+import { DEFAULT_COLLAPSE, DEFAULT_FOLD, DEFAULT_KEEP_CLOSE, DEFAULTS, sanitize, sanitizeCollapsed, sanitizeFold, type FoldMode, type Collapsed, type Settings } from "./src/settings";
+import { buildExport, exportFileName, KEYS, parseImport, sanitizeStored } from "./src/backup";
+import { downloadText, pickTextFile } from "./src/fileIo";
 import { modalResizeCss, sanitizeSizes, startModalResize, type ModalSizes } from "./src/modalResize";
 import { createSettingsContent } from "./src/settingsWindow";
 import { splitLineCss, watchSplitLineDrag } from "./src/splitLine";
@@ -11,7 +13,7 @@ import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
 
 export const stableId = "ui-plus";
 
-const VERSION = "0.8.0";
+const VERSION = "1.0.0";
 const STYLE_ID = "ui-plus-style";
 const MENU_STYLE_ID = "ui-plus-window-menu";
 const FOLD_KEY = "okna";
@@ -37,8 +39,8 @@ const host = (): StyleHost => document as unknown as StyleHost;
 export async function init(api: PluginApi): Promise<PluginInfo> {
   let settings: Settings = sanitize(api.storage.global.get(STORAGE_KEY, {}));
   let collapsed: Collapsed = sanitizeCollapsed(api.storage.global.get(COLLAPSED_KEY, {}), settings);
-  let fold: FoldMode = sanitizeFold(api.storage.global.get<unknown>(FOLD_KEY, "off"));
-  let keepClose = api.storage.global.get<unknown>(KEEP_CLOSE_KEY, false) === true;
+  let fold: FoldMode = sanitizeFold(api.storage.global.get<unknown>(FOLD_KEY, DEFAULT_FOLD));
+  let keepClose = api.storage.global.get<unknown>(KEEP_CLOSE_KEY, DEFAULT_KEEP_CLOSE) !== false;
   let appliedCss = "";
 
   const applyFold = () => {
@@ -54,11 +56,11 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   applyFold();
 
   // Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość.
-  let collapse = api.storage.global.get<unknown>(COLLAPSE_KEY, false) === true;
+  let collapse = api.storage.global.get<unknown>(COLLAPSE_KEY, DEFAULT_COLLAPSE) !== false;
   const storedFade = api.storage.global.get<{ enabled?: unknown; opacity?: unknown }>(FADE_KEY, {});
   let fade = storedFade?.enabled === true;
   let fadeOpacity = storedFade?.opacity === undefined ? FADE_DEFAULT : clampFade(storedFade.opacity);
-  const faded: Record<string, boolean> = { ...api.storage.global.get<Record<string, boolean>>(FADED_KEY, {}) };
+  let faded: Record<string, boolean> = { ...api.storage.global.get<Record<string, boolean>>(FADED_KEY, {}) };
 
   // Pasek zwiniętego okna jest w rogu okna głównego, które zmienia położenie
   // z układem strony, więc styl odświeżamy przy każdym przeglądzie okien.
@@ -135,6 +137,49 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     render();
   };
 
+  // Kopia ustawień do pliku: eksport bierze znane klucze z pamięci, import je zastępuje
+  // (klucze nieobecne w pliku wracają do domyślnych) i od razu stosuje.
+  const readStored = () => {
+    const raw: Record<string, unknown> = {};
+    for (const key of api.storage.global.keys()) raw[key] = api.storage.global.get(key);
+    return sanitizeStored(raw);
+  };
+  const reload = (stored: Record<string, unknown>) => {
+    settings = (stored[KEYS.split] as Settings | undefined) ?? { ...DEFAULTS };
+    collapsed = sanitizeCollapsed(stored[KEYS.collapsed], settings);
+    fold = (stored[KEYS.fold] as FoldMode | undefined) ?? DEFAULT_FOLD;
+    keepClose = stored[KEYS.keepClose] !== false;
+    collapse = stored[KEYS.collapse] !== false;
+    const f = stored[KEYS.fade] as { enabled: boolean; opacity: number } | undefined;
+    fade = f?.enabled === true;
+    fadeOpacity = f?.opacity ?? FADE_DEFAULT;
+    faded = { ...((stored[KEYS.faded] as Record<string, boolean> | undefined) ?? {}) };
+    resize = stored[KEYS.resize] !== false;
+    sizes = (stored[KEYS.sizes] as ModalSizes | undefined) ?? {};
+    stopModalCollapse?.();
+    stopModalCollapse = undefined;
+    applyFold();
+    applyModalTools();
+    applyResize();
+    render();
+  };
+  const exportSettings = () => {
+    const now = new Date();
+    downloadText(document, exportFileName(stableId, now), buildExport(stableId, VERSION, readStored(), now));
+  };
+  const importSettings = async (): Promise<{ ok: boolean; message: string }> => {
+    const text = await pickTextFile(document);
+    if (text === null) return { ok: false, message: "" };
+    const parsed = parseImport(text, stableId);
+    if (!parsed.ok) return { ok: false, message: parsed.error };
+    for (const key of Object.values(KEYS)) {
+      if (key in parsed.data) api.storage.global.set(key, parsed.data[key]);
+      else api.storage.global.remove(key);
+    }
+    reload(parsed.data);
+    return { ok: true, message: `Wczytano ustawienia z pliku (UI+ ${parsed.pluginVersion}, ${parsed.exportedAt}).` };
+  };
+
   // Przeciąganie linii na dół obserwujemy zawsze; reaguje tylko w oknach w trybie „na sam dół”.
   stopDragWatch = watchSplitLineDrag(
     document as unknown as Parameters<typeof watchSplitLineDrag>[0],
@@ -173,11 +218,17 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           api.storage.global.set(FOLD_KEY, next);
           applyFold();
         },
+        exportSettings,
+        importSettings,
         getResize: () => resize,
         setResize: (next) => {
           resize = next;
           api.storage.global.set(RESIZE_KEY, next);
           applyResize();
+        },
+        resetAll: () => {
+          for (const key of Object.values(KEYS)) api.storage.global.remove(key);
+          reload({});
         },
         resetSizes: () => {
           sizes = {};
@@ -197,7 +248,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   return {
     name: "UI+",
     version: VERSION,
-    description: "Opcjonalne poprawki interfejsu: separator przewijania (osobno w głównym oknie, walce, czacie i pozostałych oknach) zawijanie toolbara okien, zwijanie i przezroczystość dużych okien oraz ręczna zmiana ich rozmiaru. Opcje w oknie UI+ (menu Wtyczki).",
+    description: "Drobne usprawnienia w oknach klienta: separator przewijania, ikony nagłówka pod ⋯, zwijanie, przezroczystość i zmiana rozmiaru dużych okien. Ustawienia: Menu → Wtyczki → UI+.",
   };
 }
 

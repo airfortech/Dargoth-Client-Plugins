@@ -1,91 +1,71 @@
 # UI+
 
-Opcjonalne poprawki interfejsu klienta. Domyślnie plugin **niczego nie
-zmienia** (okno **UI+** w menu Wtyczki).
+Drobne usprawnienia w oknach klienta. Działa w każdym motywie.
 
-## Co robi (0.8.0)
+Ustawienia: Menu → Wtyczki → **UI+**. Zmiany działają od razu.
 
-### Separator przewijania
+## Ustawienia i wartości domyślne
 
-Pozioma linia, która pojawia się po przewinięciu w górę (pod nią widać na żywo
-najnowszy tekst, nad nią przewinięty). Tryb ustawiasz **osobno** dla: głównego
-okna gry, okna walki, okna czatu i pozostałych okien z separatorem (np. okien
-innych pluginów).
+| Ustawienie | Domyślnie |
+|---|---|
+| Separator przewijania (osobno: okno gry, walki, czatu, pozostałe) | Można przesunąć linię na sam dół |
+| Zawijaj toolbar | Zawsze |
+| Wygląd zawiniętego toolbara | ⋯ i przycisk zamknięcia |
+| Przycisk zwijania okna | włączony |
+| Przycisk przezroczystości okna | wyłączony |
+| Krycie okna | 60% |
+| Zmiana rozmiaru okien | włączona |
 
-- **Bez zmian.**
-- **Można przesunąć linię na sam dół.** Klient nie pozwala zjechać linią poniżej
-  ok. 60 px, więc kilka ostatnich linii zawsze jest zasłoniętych. W tym trybie
-  przeciągnij linię na dolną krawędź okna: panel się chowa i cały tekst jest
-  widać. Zostaje cienka kreska; przeciągnij ją w górę, a panel wraca. Stan
-  zapamiętuje się osobno dla każdego okna. Przełączenie trybu okna przywraca
-  panel.
-- **Wyłączony.** Panel i linia znikają zupełnie, przewijanie działa jak w zwykłym
-  oknie tekstu.
+„Przywróć domyślne” w oknie UI+ wraca do tych wartości.
 
-### Zawijaj toolbar (w każdym motywie)
+## Separator przewijania
 
-Ustawienia, reset, blokada, pin, osobne okno i zamknij chowają się pod jednym
-przyciskiem ⋯ w nagłówku okna. Klik rozwija pasek pod nagłówkiem; zwija się po
-kliknięciu poza nim, po Escape i po użyciu przycisku. Tryby:
+Gdy przewiniesz tekst w górę, okno dzieli się poziomą linią: nad nią czytasz
+starszy tekst, pod nią widać na bieżąco to, co dzieje się w grze.
 
-- **Bez zawijania** (domyślnie),
-- **Tylko w wąskim oknie**: zawija nagłówki, które klient uznał za za wąskie i
-  ułożył w dwóch rzędach (klasa `managed-panel__header--stacked`); w szerokim
-  oknie przyciski są na swoim miejscu,
-- **Zawsze**.
+- **Można przesunąć linię na sam dół.** Przeciągnij linię do dolnej krawędzi
+  okna, a dolna część zniknie i zobaczysz cały tekst. Zostaje cienka kreska:
+  przeciągnij ją w górę, żeby dolną część przywrócić.
+- **Wyłączony.** Bez linii, okno przewija się jak zwykły tekst.
+- **Bez zmian.** Tak, jak działa klient bez pluginu.
 
-Osobno wybierasz wygląd zawiniętego toolbara, więc w sumie są trzy wersje:
-pełny („Bez zawijania”), **tylko ⋯** (domyślnie) albo **⋯ i przycisk
-zamknięcia** po prawej (wtedy × nie powtarza się w rozwiniętym pasku).
+## Zawijaj toolbar
 
-Działa w każdym motywie (kolory ze zmiennych klienta, osobna reguła tła dla
-Kuźni). Plugin Forge+ ma tę samą opcję tylko dla Kuźni: gdy jest włączona
-w obu, w Kuźni rządzi Forge+ (UI+ nie dokłada wtedy drugiego ⋯), w pozostałych
-motywach UI+.
+W prawym górnym rogu okien (np. Walka, Czat, Mapa) jest rząd małych ikon:
+koło zębate (ustawienia okna, nie w każdym oknie), przywrócenie pozycji
+okna, kłódka (zablokowanie), pinezka (przypięcie), otwarcie w osobnym oknie
+i × (zamknięcie). Plugin chowa je pod jedną ikoną **⋯**. Kliknij ⋯, żeby je
+pokazać; chowają się same po wybraniu ikony, kliknięciu obok albo Escape.
 
-### Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość
+- **Zawsze**: ikony są schowane w każdym oknie.
+- **Tylko w wąskim oknie**: chowa ikony tylko tam, gdzie nie mieszczą się
+  obok tytułu.
+- **Bez zawijania**: ikony zostają jak w kliencie.
 
-Okna Ustawienia, Wtyczki, Klawisze, Skrypty i Miejsca zakrywają całą stronę
-przyciemnionym tłem, więc zmiany w ustawieniach widać dopiero po ich zamknięciu.
-Z tą opcją w nagłówku okna (przed „×”) jest przycisk ⌃, który zwija okno do
-paska z tytułem w prawym górnym rogu okna głównego (tekstu gry): tło znika, kliknięcia przechodzą do gry,
-a przycisk ⌄ rozwija okno z powrotem. Kilka zwiniętych okien układa się jedno pod drugim, w kolejności zwijania, a pasek leży pod każdym pełnym oknem. Zamknięte okno otwiera się rozwinięte.
-Escape zamyka okno także zwinięte, o ile fokus jest w nim.
+„Wygląd zawiniętego toolbara” decyduje, czy obok ⋯ zostaje × do szybkiego
+zamykania okna.
 
-Druga, osobna opcja dodaje obok przycisk przezroczystości (⌃ jest zawsze po jego
-prawej): robi okno przezroczystym o zadanym kryciu (ustawienie „Krycie okna”,
-20-95%, domyślnie 60%) i zdejmuje przyciemnienie tła strony, a kliknięcia poza
-oknem przechodzą do gry. Stan pamiętany jest osobno dla każdego okna, także po
-zamknięciu. Obie opcje działają niezależnie i razem.
+Jeśli używasz też pluginu Forge+ z tą samą opcją, w motywie Kuźnia działa
+ta z Forge+.
 
-### Zmiana rozmiaru okien
+## Duże okna: zwijanie i przezroczystość
 
-Domyślnie **włączona**. Duże okna (Ustawienia, Wtyczki, Klawisze, Skrypty, Miejsca)
-mają w prawym dolnym rogu uchwyt: przeciągnij go, żeby zmienić szerokość i
-wysokość okna. Okno jest wyśrodkowane, więc szerokość rośnie na obie strony
-naraz (uchwyt idzie za kursorem). Rozmiar jest pamiętany osobno dla każdego
-okna; dwuklik uchwytu przywraca rozmiar domyślny, a „Przywróć rozmiary okien” w
-ustawieniach UI+ robi to dla wszystkich. Rozmiar nie przekracza ekranu. Na
-telefonie okna są na cały ekran, więc uchwytu nie ma, a zwinięte okno ma zawsze
-swój pasek.
+Dotyczy okien Ustawienia, Wtyczki, Klawisze, Skrypty i Miejsca. Zasłaniają
+one grę, więc nie widać, co zmieniają.
 
-## Uruchomienie lokalnie
+- **Przycisk zwijania okna** dodaje w nagłówku okna ikonę ⌃. Okno zwija się
+  do paska z tytułem w prawym górnym rogu gry, a ⌄ rozwija je z powrotem.
+- **Przycisk przezroczystości okna** dodaje ikonę, która robi okno
+  półprzezroczystym, żeby widzieć grę przez nie. Jak bardzo, ustawiasz w
+  „Krycie okna” (20–95%, im mniej, tym bardziej przezroczyste).
+- **Zmiana rozmiaru okien**: w prawym dolnym rogu okna jest uchwyt;
+  przeciągnij go, żeby okno powiększyć albo zmniejszyć. Dwuklik na uchwycie
+  przywraca zwykły rozmiar, a „Przywróć rozmiary okien” robi to dla
+  wszystkich okien naraz.
 
-```bash
-cd ../.. && node dev.mjs
-```
+Plugin zapamiętuje rozmiar i przezroczystość każdego okna osobno.
 
-W kliencie: Wtyczki → Dodaj plugin →
-Z adresu URL → `http://localhost:5177/ui-plus/plugin.js`.
+## Kopia ustawień
 
-## Uwagi techniczne
-
-`PluginApi` nie daje dostępu do silnika przewijania, więc plugin dokłada
-`<style>` do `document` (nie `window`) i tylko obserwuje przeciąganie linii;
-samego przeciągania nie przejmuje. Reguły opierają się na elementach klienta:
-w głównym oknie `#split-bottom`, `#split-handle`, `#main_text_output_msg_wrapper`,
-w oknach pobocznych `.popup-split-bottom`, `.popup-split-handle` oraz kontenerach
-`.combat-popup__messages` i `.chat-popup__messages`; po zmianie ich nazw w kliencie
-trzeba je poprawić. Zwijanie okien opiera się na `.app-modal`, `.app-modal__dialog`, `.app-modal__header` i zdarzeniu `app-modal:hidden`. Uchwyt zmiany rozmiaru to dodatkowy przycisk w `.app-modal__dialog`, a rozmiary trafiają do arkusza pluginu (reguły na id okna).
-Schowany panel jest tylko niewidoczny (`visibility`), jego
-wysokość zostaje, bo klient zapisuje ją jako preferowaną. Okna wyniesione do osobnej karty przeglądarki mogą nie dostać stylu.
+Ustawienia są zapisane tylko w tej przeglądarce. Żeby mieć je na drugim
+komputerze, użyj „Eksportuj do pliku”, a tam „Importuj z pliku”.

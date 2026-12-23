@@ -1,0 +1,40 @@
+# Publikuje do katalogu Dargoth Client Plugins każdy plugin, którego wersja
+# w plugin.json jest wyższa niż opublikowana. Pluginy bez nowej wersji
+# i jeszcze nieobecne w katalogu są pomijane. Logika: scripts/publish.mjs.
+#
+# W katalogu, w ustawieniach każdego pluginu, powiąż to repozytorium
+# z plikiem .github/workflows/publish.yml.
+name: Publikuj pluginy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/**"
+      - "shared/**"
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Yarn 1.22.22
+        run: npm install -g yarn@1.22.22
+
+      - name: Publikuj nowe wersje
+        run: node scripts/publish.mjs

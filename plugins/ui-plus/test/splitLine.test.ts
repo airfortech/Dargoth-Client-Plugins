@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULTS, NOT_COLLAPSED, type Collapsed, type Settings } from "../src/settings";
+import { NOT_COLLAPSED, type Collapsed, type Settings } from "../src/settings";
 import { COLLAPSE_BELOW_PX, shouldCollapse, splitLineCss, watchSplitLineDrag } from "../src/splitLine";
 
 /** Selektory z CSS (bez komentarzy), do sprawdzenia, że celują w elementy klienta po id. */
@@ -8,7 +8,7 @@ function selectors(css: string): string[] {
   return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
 }
 
-const S = (o: Partial<Settings> = {}): Settings => ({ ...DEFAULTS, ...o });
+const S = (o: Partial<Settings> = {}): Settings => ({ main: "default", combat: "default", chat: "default", other: "default", ...o });
 const C = (o: Partial<Collapsed> = {}): Collapsed => ({ ...NOT_COLLAPSED, ...o });
 
 describe("splitLineCss", () => {

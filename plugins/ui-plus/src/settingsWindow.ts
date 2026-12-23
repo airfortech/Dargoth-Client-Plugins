@@ -1,6 +1,6 @@
 import type { PluginApi } from "@arkadia/plugin-types";
 import { clampFade, FADE_MAX, FADE_MIN } from "./modalCollapseCss";
-import { DEFAULTS, FOLD_MODES, SCHEMA, sanitize, sanitizeFold, type FoldMode, type Settings, type WindowKey } from "./settings";
+import { FOLD_MODES, SCHEMA, sanitize, sanitizeFold, type FoldMode, type Settings, type WindowKey } from "./settings";
 
 /** Przyciski w nagłówkach dużych okien: zwijanie i przezroczystość (z krytem w %). */
 export interface ModalTools {
@@ -13,9 +13,14 @@ export interface SettingsStore {
   get(): Settings;
   /** Zapisuje i stosuje ustawienia. */
   set(next: Settings): void;
+  /** Kopia ustawień do pliku: zapis i odczyt (komunikat pusty, gdy nie wybrano pliku). */
+  exportSettings(): void;
+  importSettings(): Promise<{ ok: boolean; message: string }>;
   /** Ręczna zmiana rozmiaru dużych okien. */
   getResize(): boolean;
   setResize(next: boolean): void;
+  /** Przywraca wszystkie ustawienia UI+ do domyślnych (także rozmiary okien). */
+  resetAll(): void;
   /** Zapomina zapamiętane rozmiary okien. */
   resetSizes(): void;
   /** Przyciski okien schowane pod jednym przyciskiem ⋯. */
@@ -139,7 +144,32 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
     );
   }
 
-  function SettingsForm() {
+  type ImportResult = { ok: boolean; message: string };
+  function BackupSection({ result, onResult }: { result: ImportResult | null; onResult: (r: ImportResult) => void }) {
+    const doImport = async () => {
+      const r = await store.importSettings();
+      if (r.message) onResult(r);
+    };
+    return h(
+      "div",
+      { className: "popup-section popup-stack" },
+      h("div", { className: "popup-muted" }, "Kopia ustawień"),
+      h(
+        "div",
+        { className: "popup-muted" },
+        "Klient nie przenosi ustawień pluginów w kopii zapasowej ani w synchronizacji, więc zapisz je do pliku (z datą i godziną w nazwie) i wczytaj w drugiej przeglądarce. Import zastępuje obecne ustawienia UI+.",
+      ),
+      h(
+        "div",
+        { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+        h(Button, { variant: "ghost", onClick: () => store.exportSettings() }, "Eksportuj do pliku"),
+        h(Button, { variant: "ghost", onClick: () => void doImport() }, "Importuj z pliku"),
+      ),
+      result ? h(Notice, null, result.message) : null,
+    );
+  }
+
+  function SettingsForm({ result, onResult, onReset }: { result: ImportResult | null; onResult: (r: ImportResult) => void; onReset: () => void }) {
     const [values, setValues] = useState<Settings>(store.get());
     const change = (key: WindowKey, value: string) => {
       const next = sanitize({ ...values, [key]: value });
@@ -147,14 +177,14 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       store.set(next);
     };
     const reset = () => {
-      setValues({ ...DEFAULTS });
-      store.set({ ...DEFAULTS });
+      store.resetAll();
+      onReset();
     };
 
     return h(
       "div",
       { className: "popup-stack", style: { padding: "10px 12px", boxSizing: "border-box" } },
-      h(Notice, null, "Zmiany działają od razu i są zapisywane w tej przeglądarce. Domyślnie plugin niczego nie zmienia."),
+      h(Notice, null, "Zmiany działają od razu i są zapisywane w tej przeglądarce. „Przywróć domyślne” cofa wszystkie ustawienia UI+."),
       ...SCHEMA.map((section) =>
         h(
           "div",
@@ -176,9 +206,21 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       ),
       h(WindowsSection),
       h(ModalsSection),
+      h(BackupSection, { result, onResult }),
       h("div", null, h(Button, { variant: "ghost", onClick: reset }, "Przywróć domyślne")),
     );
   }
 
-  return h(SettingsForm);
+  // Po imporcie formularz montuje się od nowa, żeby pokazać wczytane wartości.
+  function Root() {
+    const [generation, setGeneration] = useState(0);
+    const [result, setResult] = useState<ImportResult | null>(null);
+    const onResult = (r: ImportResult) => {
+      setResult(r);
+      if (r.ok) setGeneration((g: number) => g + 1);
+    };
+    return h(SettingsForm, { key: generation, result, onResult, onReset: () => setGeneration((g: number) => g + 1) });
+  }
+
+  return h(Root);
 }

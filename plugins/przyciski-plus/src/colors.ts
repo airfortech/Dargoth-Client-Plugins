@@ -37,7 +37,7 @@ const MATERIALS: ThemeToken[] = [
 
 export const THEME_TOKENS: ThemeToken[] = [...COMMON, ...MATERIALS];
 
-/** Stała paleta (gdy motyw nie ma własnej albo dla wyraźnych kolorów jak w Mudlecie). */
+/** Stała paleta (gdy motyw nie ma własnej albo gdy potrzebny jest wyraźny kolor). */
 export const PALETTE: { hex: string; label: string }[] = [
   { hex: "#2e7d32", label: "Zielony" },
   { hex: "#a32222", label: "Czerwony" },

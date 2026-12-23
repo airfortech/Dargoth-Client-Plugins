@@ -12,8 +12,8 @@ describe("SCHEMA", () => {
     for (const f of fields) expect(f.options.map((o) => o.value)).toEqual(MODES);
   });
 
-  it("domyślnie plugin niczego nie zmienia", () => {
-    expect(Object.values(DEFAULTS).every((m) => m === "default")).toBe(true);
+  it("domyślnie linię można przesunąć na sam dół we wszystkich oknach", () => {
+    expect(Object.values(DEFAULTS).every((m) => m === "toBottom")).toBe(true);
   });
 });
 
@@ -26,8 +26,8 @@ describe("sanitize", () => {
     expect(sanitize({ main: "off", combat: "toBottom", chat: "nie wiem", other: 3 })).toEqual({
       main: "off",
       combat: "toBottom",
-      chat: "default",
-      other: "default",
+      chat: DEFAULTS.chat,
+      other: DEFAULTS.other,
     });
   });
 
@@ -43,7 +43,7 @@ describe("sanitize", () => {
 });
 
 describe("sanitizeCollapsed", () => {
-  const settings = { ...DEFAULTS, main: "toBottom" as const, combat: "off" as const };
+  const settings = { main: "toBottom" as const, combat: "off" as const, chat: "default" as const, other: "default" as const };
 
   it("schowany bywa tylko panel okna w trybie „na sam dół”", () => {
     const all = { main: true, combat: true, chat: true, other: true };
@@ -56,11 +56,12 @@ describe("sanitizeCollapsed", () => {
 });
 
 describe("sanitizeFold", () => {
-  it("zna trzy tryby, resztę traktuje jak „bez zawijania”", () => {
+  it("zna trzy tryby, resztę traktuje jak domyślne „zawsze”, a `false` jak „bez zawijania”", () => {
     expect(sanitizeFold("off")).toBe("off");
     expect(sanitizeFold("narrow")).toBe("narrow");
     expect(sanitizeFold("always")).toBe("always");
-    for (const raw of [undefined, null, false, 3, "x", {}]) expect(sanitizeFold(raw)).toBe("off");
+    for (const raw of [undefined, null, 3, "x", {}]) expect(sanitizeFold(raw)).toBe("always");
+    expect(sanitizeFold(false)).toBe("off");
   });
   it("wartość `true` z wersji 0.4.0 znaczy „zawsze”", () => {
     expect(sanitizeFold(true)).toBe("always");

@@ -19,7 +19,8 @@ export type Settings = Record<WindowKey, Mode>;
 /** Które okna mają teraz schowany panel (przeciągnięty na dół). Stan, nie ustawienie. */
 export type Collapsed = Record<WindowKey, boolean>;
 
-export const DEFAULTS: Settings = { main: "default", combat: "default", chat: "default", other: "default" };
+/** Wartości domyślne (gdy gracz niczego nie ustawił i po „Przywróć domyślne”). */
+export const DEFAULTS: Settings = { main: "toBottom", combat: "toBottom", chat: "toBottom", other: "toBottom" };
 export const NOT_COLLAPSED: Collapsed = { main: false, combat: false, chat: false, other: false };
 
 export interface Field {
@@ -89,8 +90,15 @@ export const FOLD_MODES: { value: FoldMode; label: string }[] = [
   { value: "always", label: "Zawsze" },
 ];
 
-/** Tryb z pamięci; `true` z wersji 0.4.0 (opcja włącz/wyłącz) znaczy „zawsze”. */
+export const DEFAULT_FOLD: FoldMode = "always";
+/** Zawinięty toolbar zostawia obok ⋯ przycisk zamknięcia. */
+export const DEFAULT_KEEP_CLOSE = true;
+/** Przycisk zwijania dużych okien jest włączony. */
+export const DEFAULT_COLLAPSE = true;
+
+/** Tryb z pamięci; `true` z wersji 0.4.0 (opcja włącz/wyłącz) znaczy „zawsze”, `false` „bez zawijania”. */
 export function sanitizeFold(raw: unknown): FoldMode {
   if (raw === true) return "always";
-  return FOLD_MODES.some((m) => m.value === raw) ? (raw as FoldMode) : "off";
+  if (raw === false) return "off";
+  return FOLD_MODES.some((m) => m.value === raw) ? (raw as FoldMode) : DEFAULT_FOLD;
 }
