@@ -482,7 +482,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     return normLabel(name) === normLabel(label) ? name : `${name} (${label})`;
   };
 
-  const footer = `<div class="ad-foot"><span class="s"><i></i>statek</span><span class="c"><i></i>dyliżans</span><span class="a"><i></i>położenie przybliżone</span><span class="w"><i></i>własne miejsce</span></div>`;
+  const footer = `<div class="ad-foot"><span class="s"><i></i>statek</span><span class="c"><i></i>dyliżans</span><span class="w"><i></i>własne miejsce</span></div>`;
 
   const destItem = (d: Destination, kind: TransportKind) => {
     const to = d.placeId ? byId.get(d.placeId) : undefined;

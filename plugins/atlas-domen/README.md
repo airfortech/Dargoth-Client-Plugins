@@ -185,7 +185,6 @@ Panel GPS w edycji mówi, ile punktów albo przystanków się nie odnalazło.
 | Znacznik | Skąd |
 |---|---|
 | pełny punkt | punkt z dawnego skryptu Mudleta albo ikona miasta wydrukowana na grafice |
-| kropkowany punkt, nazwa kursywą | położenie przybliżone (z czasów przejazdu albo z mapy gry) |
 | fioletowa obwódka | położenie ustawione przez Ciebie |
 | zielona obwódka | własne miejsce |
 
@@ -246,6 +245,45 @@ Przycisk Atlas świeci przez stan przycisku w stopce (`atlas-domen-open`);
 plugin sprawdza co pół sekundy, czy okno jest otwarte. Trasy, punkty i podpisy na mapie mają
 stałe kolory, bo leżą na pergaminie grafiki. GPS czyta mapę klienta przez
 `api.map` (`getAreas`, `getRoom`) i zdarzenia `enterLocation` (zwykły krok), `mapMove` (ustawienie pozycji) i `mapReady`.
+
+## Zestaw z pluginu
+
+Plugin może mieć wbudowany zestaw danych: obszary i punkty kontrolne GPS,
+poprawione punkty i napisy miast, własne miejsca (bez ustawień, filtrów
+i widoku mapy). Zestaw trafia do pamięci gracza tak, jakby sam to dodał,
+więc wszystko można dalej zmieniać i usuwać.
+
+- **Pierwsze uruchomienie:** gracz bez danych dostaje cały zestaw bez pytania.
+  Gracz, który ma już coś swojego, widzi okno „Atlas domen: zestaw z pluginu”.
+- **Nowy zestaw w aktualizacji:** plugin porównuje każdy wpis w trzech
+  wersjach: zestaw wczytany poprzednio, stan gracza i nowy zestaw. Obszar
+  liczy się po nazwie, punkt kontrolny po lokacji (`internal_id`), punkt
+  i napis miasta po mieście, własne miejsce po id. Okno pokazuje:
+  - **nowe, zmienione i usunięte w zestawie** wpisy, których gracz nie
+    ruszał: zaznaczone, można odznaczyć;
+  - **Masz własną wersję:** wpis zmieniony przez gracza, który zestaw też
+    zmienił (albo gracz go usunął, a zestaw zmienił): wybór „Moja wersja”
+    albo „Z zestawu”, domyślnie zostaje wersja gracza.
+
+  Wpisy dodane tylko przez gracza i zmiany, których zestaw nie dotyczy,
+  nie pojawiają się w oknie i zostają. „Zostaw wszystko po mojemu” nic nie
+  zmienia i zamyka ten zestaw na stałe; „Później” pokaże okno przy
+  następnym uruchomieniu. Okno otwiera się przypięte, więc kliknięcie obok
+  go nie zamyka. Zamknięte krzyżykiem bez wyboru zostawia dane bez zmian
+  i pokazuje przypomnienie z przyciskiem „Pokaż zmiany”.
+- **Opcje → Zestaw z pluginu:** „Porównaj z moimi danymi…” pokazuje każdą
+  różnicę między danymi gracza a zestawem, np. żeby przywrócić wpisy
+  z zestawu.
+
+Nowy zestaw robi się z kopii danych: Opcje → „Zapisz kopię do pliku”, potem
+w katalogu pluginu:
+
+```bash
+yarn zestaw ~/Pobrane/atlas-domen-kopia-RRRR-MM-DD.json
+```
+
+Skrypt zapisuje `src/data/zestaw.json` (bez ustawień, filtrów i widoku mapy).
+Przy wydaniu nowej wersji podbij wersję pluginu jak zwykle.
 
 ## Rozwój
 

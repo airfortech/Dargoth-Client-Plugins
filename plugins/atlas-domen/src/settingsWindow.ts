@@ -33,6 +33,10 @@ export interface SettingsStore {
   counts(): Record<ClearId, number>;
   /** Usuwa wybrane zmiany gracza (atlas i GPS od razu bez nich). */
   clear(ids: ClearId[]): void;
+  /** Zestaw danych z pluginu (null: plugin go nie ma). */
+  pack(): { size: number; plugin?: string; pending: boolean } | null;
+  /** Okno zestawu: nowe zmiany albo porównanie z danymi gracza. */
+  openPack(mode: "update" | "compare"): void;
 }
 
 const ARROWS: Record<Anchor, string> = { 7: "↖", 8: "↑", 9: "↗", 4: "←", 5: "•", 6: "→", 1: "↙", 2: "↓", 3: "↘" };
@@ -391,6 +395,29 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
     );
   }
 
+  /** Zestaw danych dostarczany z pluginem. */
+  function PackSection() {
+    const info = store.pack();
+    if (!info) return null;
+    return h(
+      "div",
+      { className: "popup-section popup-stack" },
+      h("div", { className: "popup-muted" }, "Zestaw z pluginu"),
+      h(
+        "div",
+        { className: "popup-muted", style: { fontSize: "12px" } },
+        `Plugin ma gotowe obszary i punkty GPS, miasta i miejsca (${info.size} wpisów). Wczytane są Twoje: możesz je zmieniać i usuwać. Przy nowym zestawie plugin pokaże, co się zmieniło, i zapyta o wpisy, które masz po swojemu.`,
+      ),
+      info.pending && h(Notice, null, "Jest nowy zestaw, którego jeszcze nie przejrzałeś."),
+      h(
+        "div",
+        { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+        info.pending && h(Button, { onClick: () => store.openPack("update") }, "Pokaż zmiany z zestawu"),
+        h(Button, { variant: info.pending ? "ghost" : undefined, onClick: () => store.openPack("compare") }, "Porównaj z moimi danymi…"),
+      ),
+    );
+  }
+
   function SettingsForm() {
     const [values, setValues] = useState<Settings>(store.get());
     const change = (patch: Partial<Settings>) => {
@@ -442,6 +469,7 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
         ),
       ),
       h(PositionSection, { pos: values.window, onChange: (p: WindowPos) => change({ window: p }) }),
+      h(PackSection, null),
       h(BackupSection, { onRestored: (next: Settings) => setValues(next) }),
       h(ClearSection, null),
       h(

@@ -266,7 +266,7 @@ describe("okno atlasu", () => {
     expect(ids).toContain("bialy-most");
     expect(ids).not.toContain("nuln");
     expect(ids).not.toContain("mekan");
-    expect(q('.ad-city[data-id="murivel"]').getAttribute("class")).toContain("approx");
+    expect(q('.ad-city[data-id="murivel"]').getAttribute("class")).not.toContain("approx");
     // położenia ustawione przez gracza są wpisane do danych na stałe
     expect(q('.ad-city[data-id="bialy-most"]').getAttribute("class")).not.toContain("approx");
     expect(q('.ad-city[data-id="bialy-most"]').getAttribute("transform")).toBe("translate(650,551)");

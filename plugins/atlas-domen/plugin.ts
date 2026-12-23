@@ -9,11 +9,15 @@ import { createSettingsContent } from "./src/settingsWindow";
 import { createWindowPlacer, measure } from "./src/windowPlacer";
 import { createGpsTracker, type GpsTracker } from "./src/gpsTracker";
 import type { Transport } from "./src/connections";
+import PACK_RAW from "./src/data/zestaw.json";
+import { applyPack, entries, hasData, KEY_PACK, PACK_KEYS, packChanges, packId, readPack, readState, type PackChange, type PackData } from "./src/pack";
+import { createPackContent, type PackReview } from "./src/packWindow";
+import { sanitizeCustom } from "./src/custom";
 import { backupFileName, BACKUP_KEYS, clearCounts, clearGroups, makeBackup, type Backup, type ClearId } from "./src/backup";
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.12.2";
+const VERSION = "0.13.0";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";
@@ -178,6 +182,94 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   const stateTimer = setInterval(() => syncButtons(), 500);
   cleanups.push(() => clearInterval(stateTimer));
 
+  // ---------- zestaw z pluginu ----------
+  // Dane dostarczane z pluginem trafiają do pamięci gracza jak jego własne.
+  const PACK = readPack(PACK_RAW);
+  const PACK_ID = packId(PACK.data);
+  const packSize = PACK_KEYS.reduce((n, k) => n + entries(k, PACK.data[k]).size, 0);
+  const mineData = (): PackData => Object.fromEntries(PACK_KEYS.map((k) => [k, api.storage.global.get<unknown>(k, undefined)]));
+  const packState = () => readState(api.storage.global.get<unknown>(KEY_PACK, undefined));
+  const packPending = () => packSize > 0 && packState()?.id !== PACK_ID;
+  const markPack = () => api.storage.global.set(KEY_PACK, { id: PACK_ID, data: PACK.data });
+  const writePack = (changes: PackChange[], take: (c: PackChange) => boolean) => {
+    const out = applyPack(mineData(), changes, take);
+    for (const [k, v] of Object.entries(out)) api.storage.global.set(k, v);
+    markPack();
+    view?.reload();
+    gps?.reload();
+  };
+  const placeName = (id: string) =>
+    PLACES.find((p) => p.id === id)?.name ??
+    sanitizeCustom(api.storage.global.get<unknown>("wlasne", [])).find((c) => c.id === id)?.name ??
+    sanitizeCustom(PACK.data.wlasne).find((c) => c.id === id)?.name ??
+    id;
+  let packMode: PackReview["mode"] = "update";
+  /** Okno zamyka plugin (po wyborze albo „Później”), a nie gracz krzyżykiem. */
+  let packQuiet = false;
+  let packToast: ReturnType<typeof api.notifications.show> | undefined;
+  let packReview: PackReview | null = null;
+  const packPopup = await api.ui.registerPersistentPopup({
+    id: "zestaw",
+    title: `${TITLE}: zestaw z pluginu`,
+    createContent: () =>
+      createPackContent(api, {
+        review: () => {
+          // Bez nowego zestawu okno (np. przywrócone po przeładowaniu) porównuje wprost.
+          const mode = packMode === "update" && packPending() ? "update" : "compare";
+          const base = mode === "update" ? (packState()?.data ?? null) : null;
+          packReview = { mode, plugin: PACK.plugin, changes: packChanges(base, mineData(), PACK.data) };
+          return packReview;
+        },
+        placeName,
+        apply: (ids) => writePack(packReview?.changes ?? [], (c) => ids.includes(c.id)),
+        skip: () => markPack(),
+        close: () => closePack(),
+        later: () => closePack(),
+      }),
+    initialWidth: "min(600px, 94vw)",
+    initialHeight: "min(680px, 86vh)",
+  });
+  const closePack = () => {
+    packQuiet = true;
+    packPopup.setPinned(false);
+    packPopup.close();
+    packQuiet = false;
+  };
+  const openPack = (mode: PackReview["mode"]) => {
+    packToast?.dismiss();
+    packToast = undefined;
+    packMode = mode;
+    if (packPopup.isOpen) closePack();
+    // Przypięte: nieprzypięte okno klient zamyka kliknięciem obok niego.
+    void packPopup.open().then(() => {
+      if (mode === "update") packPopup.setPinned(true);
+    });
+  };
+  // Zamknięte krzyżykiem bez wyboru: przypomnienie, dane gracza bez zmian.
+  packPopup.onClose(() => {
+    if (packQuiet) return;
+    packPopup.setPinned(false);
+    if (!packPending()) return;
+    packToast = api.notifications.show({
+      title: "Atlas domen: nowy zestaw danych",
+      text: "Okno zamknęło się bez wyboru, więc Twoje dane są bez zmian. Pokaże się znowu przy następnym uruchomieniu albo w opcjach Atlasu.",
+      sticky: true,
+      actions: [{ label: "Pokaż zmiany", primary: true, onClick: () => openPack("update") }, { label: "Później" }],
+    });
+  });
+  cleanups.push(() => packToast?.dismiss());
+  if (packPending()) {
+    const state = packState();
+    const changes = packChanges(state?.data ?? null, mineData(), PACK.data);
+    // Nic do pokazania albo gracz bez danych: zestaw wchodzi bez pytania.
+    if (!changes.length) markPack();
+    else if (!state && !hasData(mineData())) writePack(changes, (c) => c.take);
+    else {
+      const t = setTimeout(() => openPack("update"), 1500);
+      cleanups.push(() => clearTimeout(t));
+    }
+  }
+
   // ---------- ustawienia ----------
   const settingsPopup = await api.ui.registerPersistentPopup({
     id: "ustawienia",
@@ -225,6 +317,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           gps?.reload();
         },
         openAtlas,
+        pack: () => (packSize ? { size: packSize, plugin: PACK.plugin, pending: packPending() } : null),
+        openPack,
       }),
     initialWidth: "min(460px, 94vw)",
     initialHeight: "content",

@@ -1,6 +1,6 @@
 {
   "name": "Atlas domen",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "author": "airfortech",
   "description": "Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów.",
   "entryPoint": "plugin.ts",

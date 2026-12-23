@@ -1,0 +1,23 @@
+{
+ "plugin": "0.13.0",
+ "created": "2026-12-23T22:04:34.539Z",
+ "data": {
+  "obszary": {},
+  "kalibracja": [
+   {
+    "area": "Polnocna Tilea",
+    "iid": "i63f91e1f4",
+    "room": 5986,
+    "gx": 95,
+    "gy": -130,
+    "map": "stary",
+    "x": 235,
+    "y": 1033,
+    "place": "varieno"
+   }
+  ],
+  "polozenia": {},
+  "napisy": {},
+  "wlasne": []
+ }
+}
