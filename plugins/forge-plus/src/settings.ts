@@ -5,45 +5,29 @@
  */
 export interface Settings {
   // Okna
-  fixNarrowHeaders: boolean;
-  foldWindowButtons: boolean;
-  opaqueSplitPane: boolean;
   fixActionButtons: boolean;
-  // Stan postaci
-  compactVitals: boolean;
+  hideOnLogin: boolean;
+  // Stopka Forge+
+  footer: boolean;
   vitalsPerRow: number;
-  vitalsClientOrder: boolean;
-  vitalsValueSize: number;
-  vitalsNameSize: number;
-  vitalsLineHeight: number;
-  vitalsRowGap: number;
-  vitalsColumnGap: number;
-  // Chipy
-  tuneChips: boolean;
-  chipsLabelSize: number;
-  chipsValueSize: number;
-  chipsLineHeight: number;
-  chipsRowGap: number;
+  // Rozmiary i odstępy: wspólne dla stanu postaci i chipów
+  nameSize: number;
+  valueSize: number;
+  lineHeight: number;
+  rowGap: number;
+  columnGap: number;
 }
 
 export const DEFAULTS: Settings = {
-  fixNarrowHeaders: true,
-  foldWindowButtons: true,
-  opaqueSplitPane: true,
   fixActionButtons: true,
-  compactVitals: true,
+  hideOnLogin: true,
+  footer: true,
   vitalsPerRow: 0,
-  vitalsClientOrder: true,
-  vitalsValueSize: 14,
-  vitalsNameSize: 12.5,
-  vitalsLineHeight: 1.1,
-  vitalsRowGap: 3,
-  vitalsColumnGap: 14,
-  tuneChips: true,
-  chipsLabelSize: 14.5,
-  chipsValueSize: 13,
-  chipsLineHeight: 1.05,
-  chipsRowGap: 4,
+  nameSize: 14,
+  valueSize: 14,
+  lineHeight: 1.1,
+  rowGap: 3,
+  columnGap: 14,
 };
 
 export type Field =
@@ -59,33 +43,25 @@ export const SCHEMA: Section[] = [
   {
     title: "Okna",
     fields: [
-      { type: "toggle", key: "foldWindowButtons", label: "Zawijaj toolbar", hint: "Ustawienia, blokada, pin, osobne okno i zamknij chowają się pod jednym przyciskiem w nagłówku okna." },
-      { type: "toggle", key: "fixNarrowHeaders", label: "Zawijaj nagłówki wąskich okien", hint: "Własne przyciski okna (np. Swoja, Drużyny) zawijają się pod tytuł zamiast wychodzić poza ramkę." },
-      { type: "toggle", key: "opaqueSplitPane", label: "Napraw przezroczystość przewijanego tekstu", hint: "W oknach Walka, Czat i innych pobocznych panel najnowszych linii (pod linią separatora) zasłania przewijany tekst zamiast go przepuszczać." },
       { type: "toggle", key: "fixActionButtons", label: "Napraw tekst przycisków akcji", hint: "Przyciski z akcentowym tłem (np. Dodaj, Zapisz, Przywróć w Bazie postaci) dostają czytelny, ciemny tekst zamiast niewidocznego." },
+      { type: "toggle", key: "hideOnLogin", label: "Napraw widoczność okien pływających", hint: "Przypięte okna pluginów i widgety nie wystają zza ekranu logowania, gdy gra jest schowana." },
     ],
   },
   {
-    title: "Stan postaci w stopce",
+    title: "Stopka Forge+",
     fields: [
-      { type: "toggle", key: "compactVitals", label: "Liczbowe wartości zamiast kafelków", hint: "„HP 7/7” z krótką nazwą i kolorową wartością. Tło miga w tych samych momentach co kafelki Kuźni." },
+      { type: "toggle", key: "footer", label: "Stopka Forge+", hint: "Poprawiony wygląd stopki." },
       { type: "number", key: "vitalsPerRow", label: "Statystyk w wierszu", hint: "0 = z ustawień układu stopki w kliencie.", min: 0, max: 11, step: 1 },
-      { type: "toggle", key: "vitalsClientOrder", label: "Kolejność z ustawień klienta", hint: "Używa kolejności pasków ustawionej w kliencie." },
-      { type: "number", key: "vitalsValueSize", label: "Rozmiar wartości", min: 8, max: 24, step: 0.5, unit: "px" },
-      { type: "number", key: "vitalsNameSize", label: "Rozmiar nazwy", min: 8, max: 24, step: 0.5, unit: "px" },
-      { type: "number", key: "vitalsLineHeight", label: "Wysokość linii", min: 0.8, max: 2, step: 0.05 },
-      { type: "number", key: "vitalsRowGap", label: "Odstęp między wierszami", min: 0, max: 20, step: 1, unit: "px" },
-      { type: "number", key: "vitalsColumnGap", label: "Odstęp między kolumnami", min: 0, max: 40, step: 1, unit: "px" },
     ],
   },
   {
-    title: "Chipy w stopce (układ tekstowy)",
+    title: "Rozmiary i odstępy w stopce",
     fields: [
-      { type: "toggle", key: "tuneChips", label: "Dostosuj czcionkę i odstępy", hint: "Dotyczy chipów w wyglądzie „Etykieta: wartość” (np. Broń: schowana)." },
-      { type: "number", key: "chipsLabelSize", label: "Rozmiar etykiety", min: 8, max: 24, step: 0.5, unit: "px" },
-      { type: "number", key: "chipsValueSize", label: "Rozmiar wartości", min: 8, max: 24, step: 0.5, unit: "px" },
-      { type: "number", key: "chipsLineHeight", label: "Wysokość linii", min: 0.8, max: 2, step: 0.05 },
-      { type: "number", key: "chipsRowGap", label: "Odstęp między wierszami", min: 0, max: 20, step: 1, unit: "px" },
+      { type: "number", key: "nameSize", label: "Rozmiar nazwy", hint: "Nazwa statystyki (HP) i etykieta chipa (Broń).", min: 8, max: 24, step: 0.5, unit: "px" },
+      { type: "number", key: "valueSize", label: "Rozmiar wartości", hint: "Wartość statystyki i chipa.", min: 8, max: 24, step: 0.5, unit: "px" },
+      { type: "number", key: "lineHeight", label: "Wysokość linii", min: 0.8, max: 2, step: 0.05 },
+      { type: "number", key: "rowGap", label: "Odstęp między wierszami", min: 0, max: 20, step: 1, unit: "px" },
+      { type: "number", key: "columnGap", label: "Odstęp między kolumnami", min: 0, max: 40, step: 1, unit: "px" },
     ],
   },
 ];

@@ -1,8 +1,8 @@
 {
   "name": "Forge+",
-  "version": "0.6.1",
+  "version": "1.0.0",
   "author": "airfortech",
-  "description": "Poprawki motywu Kuźnia: nagłówki okien w wąskich oknach, przyciski okna pod ⋯, stan postaci w stopce jako zwarty tekst.",
+  "description": "Poprawki motywu Forge i nowe stylowanie stopki.",
   "entryPoint": "plugin.ts",
   "folders": ["src"]
 }

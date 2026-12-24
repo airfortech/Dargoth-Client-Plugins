@@ -8,41 +8,46 @@ Ustawienia: Menu → Wtyczki → **Forge+**. Zmiany działają od razu.
 
 | Ustawienie | Domyślnie |
 |---|---|
-| Zawijaj toolbar | włączone |
-| Zawijaj nagłówki wąskich okien | włączone |
-| Napraw przezroczystość przewijanego tekstu | włączone |
 | Napraw tekst przycisków akcji | włączone |
-| Liczbowe wartości zamiast kafelków | włączone |
+| Napraw widoczność okien pływających | włączone |
+| Stopka Forge+ | włączone |
 | Statystyk w wierszu | 0 (tyle, ile w układzie stopki klienta) |
-| Kolejność z ustawień klienta | włączone |
-| Dostosuj czcionkę i odstępy chipów | włączone |
+| Rozmiar nazwy | 14 px |
+| Rozmiar wartości | 14 px |
+| Wysokość linii | 1,1 |
+| Odstęp między wierszami | 3 px |
+| Odstęp między kolumnami | 14 px |
 
-Rozmiary czcionek i odstępy też mają swoje wartości domyślne. „Przywróć
-domyślne” w oknie Forge+ wraca do nich wszystkich.
+„Przywróć domyślne” w oknie Forge+ wraca do wszystkich wartości.
 
 ## Okna
 
-- **Zawijaj toolbar.** Małe ikony w prawym górnym rogu okien (koło zębate,
-  kłódka, pinezka, × i inne) chowają się pod jedną ikoną **⋯**. Kliknij ⋯,
-  żeby je pokazać.
-- **Zawijaj nagłówki wąskich okien.** W wąskim oknie przyciski obok tytułu
-  (np. Swoja, Drużyny) przechodzą do drugiego wiersza, zamiast wystawać poza
-  okno.
-- **Napraw przezroczystość przewijanego tekstu.** W oknach Walka i Czat po
-  przewinięciu w górę starszy tekst nie prześwituje przez dolną część okna.
 - **Napraw tekst przycisków akcji.** Napisy na wyróżnionych przyciskach (np.
   Dodaj, Zapisz) są czytelne.
+- **Napraw widoczność okien pływających.** Po odświeżeniu strony
+  przypięte okna pluginów nie wystają zza ekranu logowania.
 
-## Stan postaci w stopce
+## Stopka Forge+
 
-**Liczbowe wartości zamiast kafelków.** Zamiast wysokich kamieni w stopce
-widzisz krótkie napisy, np. „HP 7/7” albo „ZM 3/7”, z kolorową wartością.
-Miganie przy zmianie stanu działa tak samo jak przy kamieniach.
+Włącza własny wygląd stopki. Po wyłączeniu stopka jest taka, jak w kliencie.
 
-Możesz ustawić, ile statystyk ma być w wierszu, ich kolejność, wielkość
-napisów i odstępy.
+- **Stan postaci.** Plugin pokazuje go po swojemu, bez względu na „Tryb
+  stopki” wybrany w ustawieniach klienta (liczbowy, paski albo kafelki).
+  Widzisz krótkie napisy, np. „HP 7/7” albo „ZM 3/9”, z kolorową wartością.
+  Gdy jest źle, tło pulsuje: wolniej przy niskim poziomie, szybciej, gdy
+  statystyka jest na skrajnym końcu (np. głód 0/3). Widać wszystkie
+  statystyki, także te w stanie spoczynku. Dopóki gra nic nie podała (np.
+  bez połączenia), są widoczne jako „HP –/7”, przygaszone i bez pulsowania.
+- **Statystyk w wierszu** dotyczy stanu postaci. Kolejność statystyk plugin
+  bierze z ustawień klienta.
 
-## Chipy w stopce
+## Rozmiary i odstępy w stopce
 
-Chipy to napisy w stopce w stylu „Broń: schowana”. Możesz zmienić wielkość
-ich czcionki i odstępy.
+Jedne ustawienia dla stanu postaci i chipów: rozmiar nazwy (HP, Broń) i
+wartości, wysokość linii oraz odstępy między wierszami i kolumnami.
+
+## Kopia ustawień
+
+Ustawienia są zapisane tylko w tej przeglądarce. Żeby mieć je na drugim
+komputerze albo na telefonie, kliknij na dole okna Forge+ „Eksportuj do
+pliku”, a tam „Importuj z pliku”. Import zastępuje obecne ustawienia.

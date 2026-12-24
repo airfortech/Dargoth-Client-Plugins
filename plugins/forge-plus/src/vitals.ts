@@ -1,12 +1,12 @@
 /**
- * Stan postaci w stopce Kuźni jako zwarty tekst, jak w pozostałych motywach:
- * "HP 7/7", kolorowa wartość, po N w wierszu.
- *
- * Kuźnia rysuje stan postaci kamieniami (wysokimi kafelkami), ignoruje
- * „statystyki w wierszu” i kolejność pasków z ustawień. Plugin zostawia ten sam
- * komponent i jego klasy poziomu (`lvl-warn`, `lvl-danger`, `highlight`), więc
- * tło miga w tych samych momentach co dotąd, a zmienia tylko wygląd i układ.
+ * Stan postaci w stopce Forge jako zwarty tekst: "HP 7/7", kolorowa wartość,
+ * po N w wierszu, tło miga przy złym stanie. Rysuje to własny element pluginu
+ * (ownVitals.ts), niezależnie od trybu stopki w kliencie; tu ustawienia
+ * (liczba w wierszu, kolejność) i CSS.
  */
+import { CONTAINER_CLASS } from "./ownVitals";
+import { isVitalKey } from "./vitalsModel";
+
 export interface FooterSettings {
   footerLayout?: string;
   footerLayoutTweaks?: { arkadia?: { vitalsPerRow?: number } };
@@ -40,122 +40,102 @@ export function vitalsPerRow(ui: FooterSettings | null | undefined): number | un
   return undefined;
 }
 
-/**
- * Kamienie nie mają w znacznikach nazwy statystyki, tylko kolor w stylu
- * (`--hue: var(--blood)`), unikalny dla każdej. Po nim je rozpoznajemy.
- * `short` to skrót jak w pozostałych motywach.
- */
-const VITALS: Record<string, { hue: string; short: string }> = {
-  hp: { hue: "--blood", short: "HP" },
-  fatigue: { hue: "--slate", short: "ZM" },
-  stuffed: { hue: "--amber", short: "GLO" },
-  encumbrance: { hue: "--rust", short: "OBC" },
-  soaked: { hue: "--steel", short: "PRA" },
-  mana: { hue: "--mana", short: "MANA" },
-  improve: { hue: "--gold", short: "POS" },
-  form: { hue: "--moss", short: "FOR" },
-  intox: { hue: "--wine", short: "UPI" },
-  headache: { hue: "--ash", short: "KAC" },
-  panic: { hue: "--panic", short: "PAN" },
-};
-
-const gem = (id: string) => `${GEMS} .gems > .gem[style*="var(${VITALS[id].hue})"]`;
-
 /** Kolejność pasków z ustawień klienta (`barOrder`), tylko znane identyfikatory. */
 export function vitalsOrder(ui: FooterSettings | null | undefined): string[] | undefined {
   const order = ui?.barOrder;
   if (!Array.isArray(order)) return undefined;
-  const known = order.filter((id): id is string => typeof id === "string" && id in VITALS);
+  const known = order.filter(isVitalKey);
   return known.length > 0 ? known : undefined;
 }
 
-const GEMS = "body.theme-forged #footer-layout";
+const FOOTER = "body.theme-forged #footer-layout";
+const BOX = `${FOOTER} .${CONTAINER_CLASS}`;
 
-export interface VitalsLook {
-  perRow?: number;
-  order?: string[];
-  valueSize?: number;
-  nameSize?: number;
-  lineHeight?: number;
-  rowGap?: number;
-  columnGap?: number;
+/** Rozmiary i odstępy wspólne dla stanu postaci i chipów w stopce. */
+export interface FooterLook {
+  nameSize: number;
+  valueSize: number;
+  lineHeight: number;
+  rowGap: number;
+  columnGap: number;
 }
 
-export function vitalsCss({ perRow, order, valueSize = 14, nameSize = 12.5, lineHeight = 1.1, rowGap = 3, columnGap = 14 }: VitalsLook): string {
-  const grid =
+/**
+ * Wysokość jednego wiersza stopki w pełnych pikseli (stan i chipy ją dzielą).
+ * Bez stałej wysokości wiersz chipów jest tak wysoki jak jego najwyższy chip,
+ * a wiersz samych pustych wartości („–”) niższy, więc odstępy się rozjeżdżały.
+ */
+export function rowHeight({ nameSize, valueSize, lineHeight }: Pick<FooterLook, "nameSize" | "valueSize" | "lineHeight">): number {
+  return Math.ceil(Math.max(nameSize, valueSize) * lineHeight);
+}
+
+export function vitalsCss({ perRow, nameSize, valueSize, lineHeight, rowGap, columnGap }: FooterLook & { perRow?: number }): string {
+  const layout =
     perRow === undefined
-      ? ""
-      : `
-${GEMS} .footer-vitals:has(> .gems) {
-  flex: 1 1 auto;
-  width: 100%;
-  max-width: 100%;
-}
-${GEMS} .gems {
-  display: grid;
+      ? `display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: ${rowGap}px ${columnGap}px;`
+      : `display: grid;
   grid-template-columns: repeat(${perRow}, minmax(0, 1fr));
   gap: ${rowGap}px ${columnGap}px;
-  width: 100%;
-}`;
+  width: 100%;`;
 
-  const names = Object.keys(VITALS)
-    .map((id) => `${gem(id)} .name { font-size: 0; }\n${gem(id)} .name::after { content: "${VITALS[id].short}"; font-size: ${nameSize}px; }`)
-    .join("\n");
-
-  const sequence = (order ?? [])
-    .map((id, i) => `${gem(id)} { order: ${i}; }`)
-    .join("\n");
-
-  return `${grid}
-/* Zwarty tekst zamiast kamieni; ta sama logika poziomów, więc to samo miganie tła. */
-${GEMS} .gems > .gem {
-  width: auto;
+  return `/* Blok statystyk klienta (każdy tryb stopki) ustępuje miejsca własnemu; bez niego zostaje. */
+${BOX} + :is(.footer-vitals, #char-state-vitals) { display: none; }
+/* Stan i chipy wyśrodkowane w pionie w pasmie stopki. Przy tej samej liczbie wierszy mają tę samą wysokość, więc i te same pozycje wierszy. */
+${FOOTER} .footer-cell:has(> .${CONTAINER_CLASS}), ${FOOTER} .footer-cell:has(> .footer-chip-grid) { align-self: center; }
+${BOX} {
+  ${layout}
+  flex: 1 1 auto;
   min-width: 0;
+}
+${BOX} .fp-vital {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   justify-self: start;
-  height: auto;
+  min-width: 0;
+  box-sizing: border-box;
+  height: ${rowHeight({ nameSize, valueSize, lineHeight })}px;
   padding: 0 5px;
   line-height: ${lineHeight};
-  gap: 0;
-  justify-content: flex-start;
   border-radius: 3px;
-  box-shadow: none;
-}
-${GEMS} .gems > .gem .stone {
-  inset: 0;
-  border-radius: 3px;
-  background: none;
-  box-shadow: none;
-  filter: none;
-}
-${GEMS} .gems > .gem .stone::after { display: none; }
-${GEMS} .gems > .gem .label {
-  flex-direction: row;
-  align-items: baseline;
-  justify-content: flex-start;
-  gap: 6px;
-}
-${GEMS} .gems > .gem .label .line { order: -1; }
-${GEMS} .gems > .gem .niche { display: none; }
-${GEMS} .gems > .gem .label .name {
+  white-space: nowrap;
   font-family: "JetBrains Mono", monospace;
+  --fp-value: #a6c46f;
+  --fp-tint: transparent;
+}
+${BOX} .fp-vital > * { position: relative; }
+${BOX} .fp-vital__name {
+  font-size: ${nameSize}px;
   font-weight: 700;
   letter-spacing: .04em;
   color: var(--parchment, #cdbfa3);
   opacity: .85;
 }
-${GEMS} .gems > .gem .label .v {
+${BOX} .fp-vital__value {
   font-size: ${valueSize}px;
   line-height: ${lineHeight};
-  color: #a6c46f;
+  color: var(--fp-value);
 }
-${GEMS} .gems > .gem.lvl-warn .label .v { color: #e6ad4e; }
-${GEMS} .gems > .gem.lvl-danger .label .v,
-${GEMS} .gems > .gem.highlight .label .v { color: #e07a4f; }
-/* Tło migające w tych samych momentach co kamienie: ten sam pseudoelement i animacja, spokojniejszy kolor. */
-${GEMS} .gems > .gem.lvl-warn .stone::before { background: rgba(196, 152, 72, 0.16); }
-${GEMS} .gems > .gem.lvl-danger .stone::before { background: rgba(208, 76, 52, 0.30); }
-${GEMS} .gems > .gem.highlight .stone::before { background: rgba(226, 84, 54, 0.42); }
-${names}
-${sequence}
+/* Tło: poziom ostrzeżenia świeci stale, niebezpieczny i skrajny oddychają (jak kamienie Forge). */
+${BOX} .fp-vital::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--fp-tint);
+  pointer-events: none;
+}
+${BOX} .fp-vital--warning { --fp-value: #e6ad4e; --fp-tint: rgba(196, 152, 72, 0.16); }
+${BOX} .fp-vital--danger { --fp-value: #e07a4f; --fp-tint: rgba(208, 76, 52, 0.30); }
+${BOX} .fp-vital--alert { --fp-value: #e07a4f; --fp-tint: rgba(226, 84, 54, 0.42); }
+${BOX} .fp-vital--unknown { --fp-value: var(--parchment-dim, #8f836c); --fp-tint: transparent; opacity: .7; }
+${BOX} .fp-vital--danger::before { animation: fpBreath 1.8s ease-in-out infinite; }
+${BOX} .fp-vital--alert::before { animation: fpBreath 1.15s ease-in-out infinite; }
+@keyframes fpBreath { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { ${BOX} .fp-vital--danger::before, ${BOX} .fp-vital--alert::before { animation: none; } }
 `;
 }

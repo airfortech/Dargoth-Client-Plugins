@@ -2,16 +2,19 @@
 
 ## [1.0.0]
 
-Pierwsze wydanie. Poprawki motywu Kuźnia (w innych motywach plugin nic nie
+Pierwsze wydanie. Poprawki motywu Forge (w innych motywach plugin nic nie
 zmienia).
 
-- Przyciski okna (ustawienia, reset, blokada, pin, osobne okno, zamknij)
-  schowane pod jednym przyciskiem ⋯ w nagłówku.
-- Stan postaci w stopce jako liczby („HP 7/7”, ZM, MANA…) z kolorową
-  wartością zamiast wysokich kamieni, w kolejności pasków z ustawień klienta.
-- W wąskich oknach przyciski nagłówka przechodzą do osobnego wiersza pod
-  tytułem, zamiast wychodzić poza ramkę.
-- Poprawki przezroczystości przewijanego tekstu w oknach pobocznych
-  i nieczytelnego tekstu na przyciskach akcji.
-- Rozmiar czcionek i odstępy chipów w stopce.
+- Własny stan postaci w stopce („HP 7/7”, ZM, MANA…) z kolorową wartością i
+  pulsującym tłem, niezależnie od „Trybu stopki” w ustawieniach klienta, w
+  kolejności pasków z ustawień klienta.
+- Statystyki widać też bez danych z gry (np. offline), jako „HP –/7”.
+- Czytelny tekst na przyciskach akcji (np. Dodaj, Zapisz).
+- Przypięte okna pluginów nie wystają zza ekranu logowania.
+- Chipy w stopce w tej samej czcionce i z tymi samymi rozmiarami i odstępami
+  co stan postaci (jedne ustawienia), z równymi wierszami, wyśrodkowane w pionie.
 - Każda poprawka osobno do włączenia w oknie Forge+.
+- Zmiany w oknie Forge+ (także liczby, np. rozmiar czcionki) działają od razu
+  przy wpisywaniu.
+- Kopia ustawień do pliku: „Eksportuj do pliku” i „Importuj z pliku” w oknie
+  Forge+.

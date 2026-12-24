@@ -29,19 +29,18 @@ describe("sanitize", () => {
   });
 
   it("zachowuje poprawne wartości", () => {
-    const s = sanitize({ compactVitals: false, vitalsValueSize: 16, vitalsPerRow: 3 });
-    expect(s.compactVitals).toBe(false);
-    expect(s.vitalsValueSize).toBe(16);
+    const s = sanitize({ footer: false, valueSize: 16, vitalsPerRow: 3 });
+    expect(s.footer).toBe(false);
+    expect(s.valueSize).toBe(16);
     expect(s.vitalsPerRow).toBe(3);
   });
 
   it("liczby wpadają w granice, nieliczby i zły typ są ignorowane", () => {
-    const s = sanitize({ vitalsValueSize: 999, vitalsRowGap: -4, chipsLabelSize: "duże", vitalsLineHeight: NaN, foldWindowButtons: "tak" });
-    expect(s.vitalsValueSize).toBe(24);
-    expect(s.vitalsRowGap).toBe(0);
-    expect(s.chipsLabelSize).toBe(DEFAULTS.chipsLabelSize);
-    expect(s.vitalsLineHeight).toBe(DEFAULTS.vitalsLineHeight);
-    expect(s.foldWindowButtons).toBe(DEFAULTS.foldWindowButtons);
+    const s = sanitize({ valueSize: 999, rowGap: -4, nameSize: "duże", lineHeight: NaN });
+    expect(s.valueSize).toBe(24);
+    expect(s.rowGap).toBe(0);
+    expect(s.nameSize).toBe(DEFAULTS.nameSize);
+    expect(s.lineHeight).toBe(DEFAULTS.lineHeight);
   });
 
   it("nieznane klucze odpadają", () => {
