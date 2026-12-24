@@ -235,6 +235,24 @@ describe("panel", () => {
     expect(t.style.height).toBe("116px");
     rect.mockRestore();
   });
+  it("warstwy: panel i okienka tuż nad tekstem gry, pod oknami klienta i powiadomieniami; menu i formularz wysoko", () => {
+    const css = PANEL_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const z = (sel: string) => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&");
+      const m = css.match(new RegExp(`(?:^|\\n)${esc} \\{([^}]*)\\}`));
+      expect(m, sel).not.toBeNull();
+      const v = m![1].match(/z-index: (\d+)/);
+      return v ? Number(v[1]) : null;
+    };
+    // pływające okna klienta mają 100, powiadomienia 1104
+    expect(z("#przyciski-plus-panel")).toBeLessThan(10);
+    expect(z("#przyciski-plus-popovers .pp-pop")).toBeLessThan(10);
+    // warstwa okienek nie tworzy własnego kontekstu (inaczej menu nie wyjdzie ponad okna klienta)
+    expect(z("#przyciski-plus-popovers")).toBeNull();
+    expect(css).not.toMatch(/#przyciski-plus-popovers \{[^}]*position: fixed/);
+    expect(z("#przyciski-plus-popovers .pp-menu")).toBeGreaterThanOrEqual(10100);
+    expect(z("#przyciski-plus-popovers .pp-edit")).toBeGreaterThan(1040);
+  });
   it("opcja „pokaż przełącznik” wyłączona: brak przełącznika, schowane przyciski wracają", () => {
     const { root, store } = setup(cfg);
     store.setHidden(true);

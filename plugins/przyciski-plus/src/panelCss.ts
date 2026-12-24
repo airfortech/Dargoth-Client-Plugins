@@ -27,7 +27,9 @@ const BTN_HOVER = `filter: brightness(1.15); color: var(--pp-fg, var(--popup-tex
 const BTN_ACTIVE = `filter: brightness(.92); transform: translateY(1px);`;
 
 export const PANEL_CSS = `
-#${PANEL_ID} { z-index: 900; box-sizing: border-box; pointer-events: none; }
+/* Warstwa tuż nad tekstem gry: okna klienta (100), powiadomienia (1104) i okienka innych
+   pluginów z jakąkolwiek warstwą leżą nad przyciskami. */
+#${PANEL_ID} { z-index: 1; box-sizing: border-box; pointer-events: none; }
 #${PANEL_ID} > * { pointer-events: auto; }
 #${PANEL_ID}[data-drop] { pointer-events: auto; }
 #${PANEL_ID} .pp-btn { ${BTN} }
@@ -109,12 +111,17 @@ export const PANEL_CSS = `
 .pp-pen:hover { background: var(--theme-accent, #6da7da); color: var(--theme-ground, #161a24); }
 
 /* Okienka kategorii przy przyciskach. */
-#${POPOVERS_ID} { position: fixed; inset: 0; z-index: 901; pointer-events: none; }
+/* Sama warstwa nie tworzy kontekstu warstw: okienka kategorii leżą nisko (jak panel), a menu
+   i formularz przycisku, chwilowe, wysoko nad oknami klienta. */
+#${POPOVERS_ID} { position: static; pointer-events: none; }
+/* Powiadomienie klienta leży w warstwie tekstu gry, pod panelem: przykryte przyciski i okienka
+   robią się prawie przezroczyste i przepuszczają kliknięcia do powiadomienia. */
+#${PANEL_ID} > [data-under-toast], #${POPOVERS_ID} .pp-pop[data-under-toast] { opacity: .12; pointer-events: none; transition: opacity .2s; }
 /* Ramka, tło płyty, nagłówek i tytuł daje motyw przez klasy okien klienta
    (managed-panel, floating-panel, managed-panel__header, managed-panel__title),
    więc okienko wygląda jak okno Atlasu i zmienia się z motywem. Tu tylko położenie,
    rozmiar i treść. */
-#${POPOVERS_ID} .pp-pop { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: auto; min-width: 0; min-height: 0; }
+#${POPOVERS_ID} .pp-pop { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: 2; min-width: 0; min-height: 0; }
 #${POPOVERS_ID} .pp-pop-head { cursor: default; }
 #${POPOVERS_ID} .pp-pop-title { flex: 0 1 auto; }
 #${POPOVERS_ID} .pp-pop-close { all: unset; cursor: pointer; margin-left: auto; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px;
@@ -141,7 +148,7 @@ body.theme-forged #${POPOVERS_ID} .pp-pop-body { margin: 0 5px 5px; border-radiu
 #${POPOVERS_ID} .pp-sec-new { align-self: flex-start; }
 /* Menu pod prawym kliknięciem: kolory okien motywu. */
 #${POPOVERS_ID} .pp-menu {
-  position: fixed; pointer-events: auto; z-index: 3; min-width: 180px; box-sizing: border-box; padding: 4px;
+  position: fixed; pointer-events: auto; z-index: 10100; min-width: 180px; box-sizing: border-box; padding: 4px;
   display: flex; flex-direction: column; border-radius: 6px;
   background: var(--theme-ground, #161a24); color: var(--popup-text);
   border: 1px solid color-mix(in srgb, var(--theme-accent, #6da7da) 55%, transparent);
@@ -158,9 +165,9 @@ body.theme-forged #${POPOVERS_ID} .pp-pop-body { margin: 0 5px 5px; border-radiu
 #${POPOVERS_ID} .pp-menu-item.has-sub { display: flex; align-items: center; gap: 16px; }
 #${POPOVERS_ID} .pp-menu-item.has-sub::after { content: "›"; margin-left: auto; font-size: 15px; line-height: 1; color: var(--popup-text-subtle, currentColor); }
 #${POPOVERS_ID} .pp-menu-item[aria-expanded="true"] { background: color-mix(in srgb, var(--theme-accent, #6da7da) 22%, transparent); }
-#${POPOVERS_ID} .pp-submenu { z-index: 4; max-height: 60vh; overflow-y: auto; }
+#${POPOVERS_ID} .pp-submenu { z-index: 1; max-height: 60vh; overflow-y: auto; }
 /* Formularz przycisku (tryb edycji): okno w stylu okien klienta, nad okienkami kategorii. */
-#${POPOVERS_ID} .pp-edit { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: 2; width: 290px; min-height: 0; overflow: visible; }
+#${POPOVERS_ID} .pp-edit { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: 1041; width: 290px; min-height: 0; overflow: visible; }
 #${POPOVERS_ID} .pp-edit-body {
   padding: 10px 12px 12px; overflow: visible;
   background: linear-gradient(180deg, var(--popup-section-bg), color-mix(in srgb, var(--popup-bg) 96%, black));

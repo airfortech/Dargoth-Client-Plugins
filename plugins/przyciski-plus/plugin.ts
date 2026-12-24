@@ -9,10 +9,11 @@ import { EDITOR_CSS, EDITOR_STYLE_ID } from "./src/editorCss";
 import { createPanel } from "./src/panel";
 import { PANEL_ID, POPOVERS_ID } from "./src/panelCss";
 import { createStore } from "./src/store";
+import { markUnderToasts, watchToasts } from "./src/toastAvoid";
 
 export const stableId = "przyciski-plus";
 
-const VERSION = "0.10.0";
+const VERSION = "0.10.1";
 let cleanup: Array<() => void> = [];
 
 export async function init(api: PluginApi): Promise<PluginInfo> {
@@ -35,6 +36,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     menu.show(x, y, buttonMenuItems(t, { store, edit: editButton, openSettings: () => openSettings() }));
   const sectionMenu = (catId: string, secId: string, x: number, y: number) =>
     menu.show(x, y, sectionMenuItems(catId, secId, { store, edit: editButton, openSettings: () => openSettings() }));
+  // Przyciski i okienka, na które wchodzi powiadomienie klienta, robią się przezroczyste.
+  const toastTargets = () => Array.from(document.querySelectorAll(`#${PANEL_ID} > .pp-btn, #${PANEL_ID} > .pp-toggle, #${POPOVERS_ID} .pp-pop`));
   const panel = createPanel(document, store, {
     runCommand: run,
     toggleCategory: (categoryId, buttonId) => popovers?.toggle(categoryId, buttonId),
@@ -42,6 +45,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
     onLayout: () => {
       popovers?.reposition();
       editor?.reposition();
+      markUnderToasts(document, toastTargets());
     },
     editButton,
     buttonMenu,
@@ -49,7 +53,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   popovers = createCategoryPopovers(document, store, run, () => panel.refresh(), editButton, buttonMenu, sectionMenu);
   // Formularz przycisku leży w warstwie okienek kategorii (nad panelem).
   editor = createButtonEditor(api, document, store, () => document.getElementById(POPOVERS_ID));
-  cleanup = [() => menu.destroy(), () => editor?.destroy(), () => popovers?.destroy(), () => panel.destroy(), () => editorStyle.remove()];
+  const stopToasts = watchToasts(document, toastTargets);
+  cleanup = [stopToasts, () => menu.destroy(), () => editor?.destroy(), () => popovers?.destroy(), () => panel.destroy(), () => editorStyle.remove()];
 
   const popup = await api.ui.registerPersistentPopup({
     id: "ustawienia",

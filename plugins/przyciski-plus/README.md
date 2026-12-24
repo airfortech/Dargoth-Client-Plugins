@@ -110,3 +110,16 @@ komputer albo dać komuś:
 
 Zrób eksport co jakiś czas: usunięcia przycisku nie da się cofnąć poza
 „Anuluj” w trybie edycji.
+
+## Powiadomienia i okienka innych pluginów
+
+Panel i okienka kategorii leżą tuż nad tekstem gry. Okna klienta i okienka
+innych pluginów są nad nimi.
+
+Powiadomienia klienta (w rogu okna gry, także te wysyłane przez pluginy)
+leżą w warstwie tekstu gry, więc panel zawsze byłby nad nimi. Dlatego
+przycisk albo okienko, na które wchodzi powiadomienie, robi się prawie
+przezroczyste i przepuszcza kliknięcia do powiadomienia. Po zamknięciu
+powiadomienia wraca do normy. Opiera się to na elementach klienta
+`#notification-center` i `.toast-stack`; jeśli autor klienta je zmieni,
+trzeba będzie poprawić plugin.
