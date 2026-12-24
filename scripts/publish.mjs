@@ -63,7 +63,12 @@ async function plan(slug) {
   if (pkg.name !== slug) errors.push(`package.json ma nazwę "${pkg.name}", a katalog "${slug}"`);
   if (pkg.version !== version) errors.push(`wersja w package.json (${pkg.version}) różni się od plugin.json (${version})`);
   const entry = readFileSync(join(dir, meta.entryPoint ?? "plugin.ts"), "utf8");
-  if (!entry.includes(`"${version}"`)) errors.push(`w ${meta.entryPoint ?? "plugin.ts"} nie ma wersji "${version}" (PluginInfo)`);
+  // Katalog odczytuje wersję tylko wpisaną wprost w PluginInfo, nie ze stałej.
+  const declared = [...entry.matchAll(/\bversion:\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  if (!declared.length) errors.push(`w ${meta.entryPoint ?? "plugin.ts"} PluginInfo nie ma wersji wpisanej wprost (version: "${version}")`);
+  else if (declared.some((v) => v !== version)) errors.push(`wersja w PluginInfo (${declared.join(", ")}) różni się od plugin.json (${version})`);
+  const consts = [...entry.matchAll(/\b[A-Z_]*VERSION\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  if (consts.some((v) => v !== version)) errors.push(`stała wersji w kodzie (${consts.join(", ")}) różni się od plugin.json (${version})`);
   if (!new RegExp(`stableId\\s*=\\s*["']${slug}["']`).test(entry)) errors.push(`stableId w kodzie to nie "${slug}"`);
 
   const published = await publishedVersion(slug);

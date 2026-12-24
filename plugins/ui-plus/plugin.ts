@@ -13,6 +13,7 @@ import { installStyle, removeStyle, type StyleHost } from "./src/styleTag";
 
 export const stableId = "ui-plus";
 
+/** Ta sama wersja co w PluginInfo w init() (wpisana tam wprost dla katalogu). */
 const VERSION = "1.0.0";
 const STYLE_ID = "ui-plus-style";
 const MENU_STYLE_ID = "ui-plus-window-menu";
@@ -247,7 +248,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
 
   return {
     name: "UI+",
-    version: VERSION,
+    // Wpisane wprost (nie VERSION): katalog odczytuje wersję z PluginInfo.
+    version: "1.0.0",
     description: "Drobne usprawnienia w oknach klienta: separator przewijania, ikony nagłówka pod ⋯, zwijanie, przezroczystość i zmiana rozmiaru dużych okien. Ustawienia: Menu → Wtyczki → UI+.",
   };
 }
