@@ -14,5 +14,6 @@ tylko po kliknięciu przycisku.
   przy przycisku, dodawanie, usuwanie, „Anuluj” cofa wszystkie zmiany.
 - Menu pod prawym kliknięciem: edycja, dodawanie, przenoszenie i usuwanie
   przycisków i sekcji.
-- Eksport i import układu albo wszystkich własnych układów (plik, schowek,
-  wklejony JSON).
+- Eksport i import jednego układu (plik, schowek, wklejony JSON) oraz
+  „Kopia ustawień”: wszystkie układy i ustawienia w jednym pliku, takim
+  samym jak w innych pluginach.

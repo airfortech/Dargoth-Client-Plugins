@@ -66,12 +66,19 @@ export interface Store {
   customLayouts(): LayoutDef[];
   /** Dopisuje wiele własnych układów (import wszystkich); wybrany zostaje pierwszy z nich. */
   addLayouts(items: { name: string; config: Config }[]): string[];
+  /** Wszystko, co plugin trzyma w pamięci (do kopii ustawień): klucze jak w `api.storage.global`. */
+  exportData(): Record<string, unknown>;
+  /**
+   * Import kopii ustawień (dane już sprawdzone): zastępuje własne układy, wybrany układ, schowanie
+   * i przełącznik; brakujący klucz wraca do domyślnej wartości. Kończy tryb edycji.
+   */
+  replaceAll(data: Record<string, unknown>): void;
 }
 
 const isBuiltin = (id: string) => BUILTIN_LAYOUTS.some((l) => l.id === id);
 
 /** Własne układy z pamięci; zepsute wpisy są pomijane. */
-function readLayouts(raw: unknown): { active: string; layouts: LayoutDef[] } | null {
+export function readLayouts(raw: unknown): { active: string; layouts: LayoutDef[] } | null {
   if (!raw || typeof raw !== "object" || !Array.isArray((raw as { layouts?: unknown }).layouts)) return null;
   const r = raw as { active?: unknown; layouts: unknown[] };
   const seen = new Set<string>();
@@ -244,6 +251,20 @@ export function createStore(storage: Storage): Store {
         emit();
       }
       return ids;
+    },
+    exportData: () => ({ [LAYOUTS_KEY]: { version: 1, active, layouts: custom }, [HIDDEN_KEY]: hidden, [TOGGLE_KEY]: showToggle }),
+    replaceAll(data) {
+      const l = readLayouts(data[LAYOUTS_KEY]);
+      custom = l?.layouts ?? [];
+      active = l && find(l.active) ? l.active : CLIENT_LAYOUT_ID;
+      showToggle = data[TOGGLE_KEY] !== false;
+      hidden = showToggle && data[HIDDEN_KEY] === true;
+      editMode = false;
+      snapshot = null;
+      save();
+      storage.set(TOGGLE_KEY, showToggle);
+      storage.set(HIDDEN_KEY, hidden);
+      emit();
     },
     remove(id) {
       if (isBuiltin(id) || !custom.some((l) => l.id === id)) return;

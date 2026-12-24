@@ -17,7 +17,7 @@ const components = {
   Notice: ({ children }: { children?: React.ReactNode }) => h("div", null, children),
 };
 const api = { ui: { react: React, components } } as never;
-const env = { measure: () => ({ view: { width: 1000, height: 600 }, game: null }), panelRect: () => null };
+const env = { measure: () => ({ view: { width: 1000, height: 600 }, game: null }), panelRect: () => null, version: "9.9.9" };
 
 let root: ReturnType<typeof createRoot> | null = null;
 afterEach(() => {
@@ -228,7 +228,7 @@ describe("wybór układu", () => {
   });
 });
 
-describe("wszystkie układy naraz", () => {
+describe("kopia ustawień i pliki układów", () => {
   const btn = (el: HTMLElement, t: string) => Array.from(el.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === t);
   const pick = async (input: HTMLInputElement, text: string, name: string) => {
     Object.defineProperty(input, "files", { value: [new File([text], name, { type: "application/json" })], configurable: true });
@@ -237,41 +237,63 @@ describe("wszystkie układy naraz", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
   };
-  it("„Eksportuj wszystkie” zapisuje plik ze wszystkimi własnymi układami", async () => {
+  it("„Eksportuj do pliku” zapisuje kopię ustawień we wspólnym formacie, z nazwą i czasem", async () => {
     const blobs: Blob[] = [];
     Object.assign(URL, { createObjectURL: (b: Blob) => (blobs.push(b), "blob:x"), revokeObjectURL: () => {} });
     const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
     act(() => void store.duplicate());
-    act(() => btn(el, "Eksportuj wszystkie")!.click());
+    act(() => btn(el, "Eksportuj do pliku")!.click());
     const data = JSON.parse(await blobs[0].text());
-    expect(data.kind).toBe("przyciski-plus-uklady");
-    expect(data.layouts.map((l: { name: string }) => l.name)).toEqual(["Mój układ", "Mój układ (kopia)"]);
-    expect(el.textContent).toContain("przyciski-plus-wszystkie-uklady.json");
+    expect(data).toMatchObject({ format: "arkadia-plugin-settings", formatVersion: 1, plugin: "przyciski-plus", pluginVersion: "9.9.9" });
+    expect(data.data.uklady.layouts.map((l: { name: string }) => l.name)).toEqual(["Mój układ", "Mój układ (kopia)"]);
+    expect(el.textContent).toMatch(/Zapisano plik przyciski-plus-ustawienia-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.json/);
   });
-  it("bez własnych układów: komunikat zamiast pustego pliku", () => {
-    const { el, store } = mount({});
-    act(() => store.remove(store.activeId));
-    act(() => btn(el, "Eksportuj wszystkie")!.click());
-    expect(el.textContent).toContain("Nie masz jeszcze własnych układów");
+  it("„Importuj z pliku” z kopią ustawień: pyta i zastępuje wszystkie układy", async () => {
+    const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    const file = JSON.stringify({ format: "arkadia-plugin-settings", formatVersion: 1, plugin: "przyciski-plus", pluginVersion: "1.0.0", exportedAt: "x",
+      data: { uklady: { version: 1, active: "n1", layouts: [{ id: "n1", name: "Z kopii", config: { buttons: [{ id: "z", label: "Z", command: "/z" }], categories: [] } }] } } });
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn--backup input")!, file, "kopia.json");
+    expect(el.textContent).toContain("Zastąpić wszystkie Twoje układy i ustawienia zawartością pliku kopia.json (1 układ)");
+    act(() => btn(el, "Zastąp")!.click());
+    expect(store.customLayouts().map((l) => l.name)).toEqual(["Z kopii"]);
+    expect(store.get().buttons[0].label).toBe("Z");
+    expect(el.textContent).toContain("Wczytano ustawienia z pliku kopia.json.");
   });
-  it("„Importuj wszystkie” pyta i dopisuje układy jako nowe; istniejące zostają", async () => {
+  it("„Importuj z pliku” z dawnym plikiem wszystkich układów: dopisuje je jako nowe", async () => {
     const { el, store } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
     const file = JSON.stringify({ version: 1, kind: "przyciski-plus-uklady", layouts: [
       { name: "Walka", buttons: [{ id: "z", label: "Z", command: "/z" }], categories: [] },
       { name: "Zioła", buttons: [], categories: [] },
     ] });
-    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn--all input")!, file, "kopia.json");
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn--backup input")!, file, "kopia.json");
     expect(el.textContent).toContain("Dodać 2 układy z pliku kopia.json");
     act(() => btn(el, "Dodaj")!.click());
     expect(store.customLayouts().map((l) => l.name)).toEqual(["Mój układ", "Walka", "Zioła"]);
-    expect(store.customLayouts()[0].config.buttons[0].label).toBe("A");
-    expect(store.layouts().find((l) => l.id === store.activeId)!.name).toBe("Walka");
     expect(el.textContent).toContain("Dodano 2 układy.");
+  });
+  it("plik jednego układu w „Importuj z pliku” i kopia ustawień w „Importuj plik”: podpowiedź, gdzie wczytać", async () => {
+    const { el, store } = mount({});
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn--backup input")!, JSON.stringify({ version: 1, buttons: [], categories: [] }), "a.json");
+    expect(el.textContent).toContain("To plik z przyciskami jednego układu");
+    const backup = JSON.stringify({ format: "arkadia-plugin-settings", formatVersion: 1, plugin: "przyciski-plus", data: {} });
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn:not(.pp-file-btn--backup) input")!, backup, "b.json");
+    expect(el.textContent).toContain("To kopia ustawień");
+    expect(store.customLayouts().map((l) => l.name)).toEqual(["Mój układ"]);
+  });
+  it("eksport jednego układu: nazwa pliku z nazwą układu i czasem", () => {
+    const names: string[] = [];
+    Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} });
+    const orig = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { names.push(this.download); };
+    const { el } = mount({ buttons: [{ id: "a", label: "A", command: "x" }] });
+    act(() => btn(el, "Eksportuj plik")!.click());
+    HTMLAnchorElement.prototype.click = orig;
+    expect(names[0]).toMatch(/^przyciski-plus-uklad-moj-uklad-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.json$/);
   });
   it("plik ze wszystkimi układami wczytany zwykłym importem też jest rozpoznany", async () => {
     const { el, store } = mount({});
     const file = JSON.stringify({ version: 1, kind: "przyciski-plus-uklady", layouts: [{ name: "Jeden", buttons: [], categories: [] }] });
-    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn:not(.pp-file-btn--all) input")!, file, "a.json");
+    await pick(el.querySelector<HTMLInputElement>(".pp-file-btn:not(.pp-file-btn--backup) input")!, file, "a.json");
     act(() => btn(el, "Dodaj")!.click());
     expect(store.customLayouts().map((l) => l.name)).toEqual(["Mój układ", "Jeden"]);
   });

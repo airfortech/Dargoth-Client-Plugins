@@ -14,9 +14,10 @@ Ustawienia: Menu → Wtyczki → **Przyciski+**. Zmiany działają od razu.
 ## Na start
 
 Po instalacji widzisz układ **„Aliasy klienta”**: pionowy panel w prawym
-górnym rogu okna gry z kategoriami Walka, Ruch, Ekwipunek, Zioła, Drużyna,
-Okna, Postęp i przyciskiem Loot. Przyciski uruchamiają aliasy wbudowane
-w klienta.
+górnym rogu okna gry z kategoriami Postać, Walka, Ruch, Ekwipunek, Zioła,
+Drużyna, Okna i Ustawienia oraz przyciskiem Loot. Przyciski uruchamiają
+aliasy wbudowane w klienta i kilka zwykłych komend gry (np. „przestań
+walczyć”).
 
 Ten układ możesz zmieniać: przy pierwszej zmianie plugin robi jego kopię
 „Aliasy klienta (kopia)” i zmiany trafiają do niej. Możesz też zacząć od
@@ -105,10 +106,20 @@ komputer albo dać komuś:
 
 - **Eksportuj plik** zapisuje wybrany układ do pliku, **Importuj plik**
   wczytuje go z powrotem (jako nowy układ albo w miejsce obecnego).
-- **Eksportuj wszystkie** zapisuje wszystkie Twoje układy w jednym pliku.
 - **Kopiuj do schowka** daje ten sam tekst do wklejenia, np. na czacie.
 
-Zrób eksport co jakiś czas: usunięcia przycisku nie da się cofnąć poza
+## Kopia ustawień
+
+Sekcja „Kopia ustawień” na dole okna zapisuje wszystko naraz: wszystkie
+Twoje układy, wybrany układ i ustawienia przełącznika pokaż/ukryj.
+
+- **Eksportuj do pliku** zapisuje plik
+  `przyciski-plus-ustawienia-RRRR-MM-DD_GG-MM-SS.json`.
+- **Importuj z pliku** wczytuje taki plik. Zastępuje wszystkie Twoje
+  układy, więc najpierw pyta. Wczytuje też dawne pliki „wszystkie układy”:
+  te dopisuje jako nowe układy.
+
+Zrób kopię co jakiś czas: usunięcia przycisku nie da się cofnąć poza
 „Anuluj” w trybie edycji.
 
 ## Powiadomienia i okienka innych pluginów

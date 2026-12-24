@@ -123,7 +123,12 @@ export const PANEL_CSS = `
    rozmiar i treść. */
 #${POPOVERS_ID} .pp-pop { position: fixed; pointer-events: auto; box-sizing: border-box; z-index: 2; min-width: 0; min-height: 0; }
 #${POPOVERS_ID} .pp-pop-head { cursor: default; }
-#${POPOVERS_ID} .pp-pop-title { flex: 0 1 auto; }
+/* Okienko dobiera szerokość do treści, a odstępy nagłówka w Kuźni liczą się w % szerokości okna
+   (przy liczeniu szerokości dają 0): przy jednym przycisku okienko wychodziło węższe od nagłówka.
+   W okienku jest tylko ✕, więc odstępy są stałe, a tytuł się nie skraca: okienko jest co najmniej
+   tak szerokie jak nagłówek. */
+#${POPOVERS_ID} .pp-pop-title { flex: none; }
+body.theme-forged #${POPOVERS_ID} .pp-pop-head { gap: 9px; padding: 5px 12px 0 15px; }
 #${POPOVERS_ID} .pp-pop-close { all: unset; cursor: pointer; margin-left: auto; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px;
   color: var(--popup-text-subtle); font-size: 13px; position: relative; z-index: 4; }
 #${POPOVERS_ID} .pp-pop-close:hover { color: var(--popup-text); background: color-mix(in srgb, var(--theme-danger, #de5555) 35%, transparent); }

@@ -20,7 +20,6 @@ export const EDITOR_CSS = `
 .pp-edit-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--popup-text-subtle, #888); flex: none; }
 .pp-edit-toggle[aria-pressed="true"] { border-color: var(--theme-accent, #6da7da); box-shadow: 0 0 0 1px var(--theme-accent, #6da7da); }
 .pp-edit-toggle[aria-pressed="true"] .pp-edit-dot { background: var(--theme-accent, #6da7da); box-shadow: 0 0 6px var(--theme-accent, #6da7da); }
-.pp-all-lbl { font-size: 12px; color: var(--popup-text-subtle, var(--popup-text)); }
 .pp-layout-note { font-size: 12px; line-height: 1.4; color: var(--popup-text-subtle, var(--popup-text)); }
 .pp-line > .pp-actions { flex-wrap: nowrap; }
 .pp-num { display: flex; gap: 6px; }

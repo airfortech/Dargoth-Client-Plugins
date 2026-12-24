@@ -13,7 +13,7 @@ import { markUnderToasts, watchToasts } from "./src/toastAvoid";
 
 export const stableId = "przyciski-plus";
 
-const VERSION = "0.10.1";
+const VERSION = "0.11.0";
 let cleanup: Array<() => void> = [];
 
 export async function init(api: PluginApi): Promise<PluginInfo> {
@@ -68,6 +68,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           const r = document.getElementById(PANEL_ID)?.getBoundingClientRect();
           return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
         },
+        version: VERSION,
       }),
   });
   openSettings = () => void popup.open();
@@ -76,7 +77,7 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
 
   return {
     name: "Przyciski+",
-    version: VERSION,
+    version: "0.11.0",
     description: "Własne przyciski: komendy, aliasy i kategorie w okienkach. Ustawienia w oknie Przyciski+ (menu Wtyczki).",
   };
 }

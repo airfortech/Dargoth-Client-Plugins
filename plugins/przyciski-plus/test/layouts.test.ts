@@ -11,14 +11,20 @@ function memory(initial: Record<string, unknown> = {}) {
 }
 
 describe("wbudowane układy", () => {
-  it("„Aliasy klienta”: panel w prawym górnym rogu okna gry, pionowo, same aliasy klienta (zaczynają się od /)", () => {
+  it("„Aliasy klienta”: panel w prawym górnym rogu okna gry, pionowo; aliasy klienta (od /) i komendy gry bez polskich znaków", () => {
     const l = BUILTIN_LAYOUTS.find((x) => x.id === CLIENT_LAYOUT_ID)!;
     expect(l.name).toBe("Aliasy klienta");
     expect(l.config.settings).toMatchObject({ mode: "game", anchor: 9, orientation: "vertical" });
     expect(sanitizeConfig(l.config)).toEqual(l.config);
     const cmds = [...l.config.buttons.filter((b) => b.kind === "command").map((b) => b.command), ...l.config.categories.flatMap((c) => c.sections.flatMap((s) => s.buttons.map((b) => b.command)))];
     expect(cmds.length).toBeGreaterThan(10);
-    for (const c of cmds) expect(c).toMatch(/^\/\S/);
+    for (const c of cmds) expect(c).toMatch(/^(\/\S|[a-z])/);
+    for (const c of cmds) expect(c).toMatch(/^[\x20-\x7e]+$/);
+    // kolejność głównych przycisków i kategorie z pliku gracza
+    expect(l.config.buttons.map((b) => b.label)).toEqual(["Postać", "Walka", "Ruch", "Ekwipunek", "Zioła", "Drużyna", "Okna", "Loot", "Ustawienia"]);
+    expect(l.config.categories.some((c) => c.title === "Postęp")).toBe(false);
+    // każda kategoria jest otwierana przez któryś przycisk
+    for (const c of l.config.categories) expect(l.config.buttons.some((b) => b.categoryId === c.id)).toBe(true);
     // każdy przycisk kategorii wskazuje na istniejącą kategorię
     for (const b of l.config.buttons.filter((x) => x.kind === "category")) expect(l.config.categories.some((c) => c.id === b.categoryId)).toBe(true);
   });

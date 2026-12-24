@@ -5,8 +5,11 @@ import type { TextTone } from "./colors";
 import { createFields } from "./fields";
 import { refRect } from "./layout";
 import { POPUP_SIDES, maxBounds, type Config, type PanelSettings, type SizeUnit } from "./model";
-import { exportAllLayouts, exportConfig, importAllLayouts, importConfig, isAllLayoutsFile, type NamedLayout } from "./transfer";
-import type { Store } from "./store";
+import { exportConfig, importAllLayouts, importConfig, isAllLayoutsFile, type NamedLayout } from "./transfer";
+import { buildExport, isBackupFile, parseImport } from "./backup";
+import { exportFileName, fileStamp } from "../../../shared/settingsBackup";
+import { downloadText } from "../../../shared/fileIo";
+import { LAYOUTS_KEY as LAYOUTS_KEY_NAME, type Store } from "./store";
 
 /** Treść okna „Przyciski+”: układ panelu, przyciski, kategorie, eksport i import. */
 export interface EditorEnv {
@@ -14,6 +17,8 @@ export interface EditorEnv {
   measure(): Measure;
   /** Prostokąt panelu na stronie albo null, gdy go nie ma. */
   panelRect(): Rect | null;
+  /** Wersja pluginu (do nagłówka kopii ustawień). */
+  version: string;
 }
 
 export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv) {
@@ -264,31 +269,11 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
       setMsg({ ok: true, text: `Dodano ${layoutsCount(layouts.length)}.` });
     };
     const saveFile = (file: string, text: string) => {
-      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadText(document, file, text);
       setMsg({ ok: true, text: `Zapisano plik ${file}.` });
     };
-    const download = () => saveFile(`przyciski-plus-${fileSlug(layoutName)}.json`, exportConfig(c, withSettings, layoutName));
-    const downloadAll = () => {
-      const mine = store.customLayouts();
-      if (mine.length === 0) {
-        setMsg({ ok: false, text: "Nie masz jeszcze własnych układów. Wbudowane są w pluginie; zduplikuj któryś, żeby mieć własny." });
-        return;
-      }
-      saveFile("przyciski-plus-wszystkie-uklady.json", exportAllLayouts(mine));
-    };
-    const pickAll = async (e: { target: { files: FileList | File[] | null; value: string } }) => {
-      const f = e.target.files?.[0];
-      e.target.value = "";
-      if (!f) return;
-      loadAll(await f.text(), `pliku ${f.name}`);
-    };
+    // Jeden układ do przekazania komuś: nazwa układu i czas, jak w kopii ustawień.
+    const download = () => saveFile(`przyciski-plus-uklad-${fileSlug(layoutName)}-${fileStamp(new Date())}.json`, exportConfig(c, withSettings, layoutName));
     const copy = async () => {
       const ok = await copyText(exportConfig(c, withSettings, layoutName));
       setMsg(ok ? { ok: true, text: "Skopiowano do schowka." } : { ok: false, text: "Nie udało się skopiować do schowka." });
@@ -298,7 +283,8 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
       e.target.value = "";
       if (!f) return;
       const text = await f.text();
-      if (isAllLayoutsFile(text)) loadAll(text, `pliku ${f.name}`);
+      if (isBackupFile(text)) setMsg({ ok: false, text: "To kopia ustawień: wczytaj ją przyciskiem „Importuj z pliku” w sekcji „Kopia ustawień”." });
+      else if (isAllLayoutsFile(text)) loadAll(text, `pliku ${f.name}`);
       else load(text, `plik ${f.name}`, f.name.replace(/\.json$/i, ""));
     };
     const builtin = current().builtin;
@@ -311,11 +297,6 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
         h("label", { className: "popup-btn popup-btn--control pp-file-btn" }, "Importuj plik",
           h("input", { type: "file", accept: "application/json,.json", onChange: pickFile })),
         small("Kopiuj do schowka", () => void copy(), "secondary")),
-      h("div", { className: "pp-actions pp-all" },
-        h("span", { className: "pp-all-lbl" }, "Wszystkie własne układy:"),
-        small("Eksportuj wszystkie", downloadAll, "secondary"),
-        h("label", { className: "popup-btn popup-btn--control pp-file-btn pp-file-btn--all" }, "Importuj wszystkie",
-          h("input", { type: "file", accept: "application/json,.json", onChange: pickAll }))),
       h("textarea", { className: "popup-input pp-import-text", rows: 5, placeholder: "Albo wklej tu JSON z przyciskami…", value: input, style: { width: "100%", fontFamily: "monospace", boxSizing: "border-box" },
         onChange: (e: { target: { value: string } }) => setInput(e.target.value) }),
       h("div", { className: "pp-actions" }, small("Wczytaj", () => load(input, "wklejony JSON", "Zaimportowany"), "secondary")),
@@ -334,6 +315,84 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
             h("span", null, `Dodać ${layoutsCount(pendingAll.layouts.length)} z ${pendingAll.source} jako nowe własne układy? Istniejące zostają bez zmian.`),
             h("div", { className: "pp-actions" },
               small("Dodaj", () => addAll(pendingAll.layouts), "secondary"),
+              small("Anuluj", () => setPendingAll(null))))
+        : null,
+      msg ? h(Notice, { variant: msg.ok ? "success" : "danger", children: msg.text }) : null);
+  }
+
+  /**
+   * „Kopia ustawień”: wszystko z pamięci pluginu w jednym pliku, we wspólnym formacie pluginów.
+   * Import zastępuje własne układy i ustawienia (po potwierdzeniu). Dawny plik „wszystkie układy”
+   * dopisuje układy jako nowe, jak wcześniej.
+   */
+  function Backup() {
+    const [msg, setMsg] = useState<null | { ok: boolean; text: string }>(null);
+    const [pending, setPending] = useState<null | { data: Record<string, unknown>; file: string; count: number }>(null);
+    const [pendingAll, setPendingAll] = useState<null | { layouts: NamedLayout[]; file: string }>(null);
+    const exportFile = () => {
+      const name = exportFileName("przyciski-plus", new Date());
+      downloadText(document, name, buildExport("przyciski-plus", env.version, store.exportData(), new Date()));
+      setMsg({ ok: true, text: `Zapisano plik ${name}.` });
+    };
+    const pick = async (e: { target: { files: FileList | File[] | null; value: string } }) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (!f) return;
+      const text = await f.text();
+      setPending(null);
+      setPendingAll(null);
+      if (isAllLayoutsFile(text)) {
+        const r = importAllLayouts(text, store.get());
+        if (!r.ok) return setMsg({ ok: false, text: r.error });
+        setMsg(null);
+        return setPendingAll({ layouts: r.layouts, file: f.name });
+      }
+      if (!isBackupFile(text) && !isAllLayoutsFile(text)) {
+        try {
+          const raw = JSON.parse(text) as { buttons?: unknown } | null;
+          if (raw && typeof raw === "object" && Array.isArray(raw.buttons))
+            return setMsg({ ok: false, text: "To plik z przyciskami jednego układu: wczytaj go przyciskiem „Importuj plik” w sekcji „Eksport i import”." });
+        } catch {
+          /* komunikat z parseImport */
+        }
+      }
+      const r = parseImport(text, "przyciski-plus");
+      if (!r.ok) return setMsg({ ok: false, text: r.error });
+      setMsg(null);
+      const l = r.data[LAYOUTS_KEY_NAME] as { layouts?: unknown[] } | undefined;
+      setPending({ data: r.data, file: f.name, count: l?.layouts?.length ?? 0 });
+    };
+    const apply = () => {
+      if (!pending) return;
+      store.replaceAll(pending.data);
+      setPending(null);
+      setMsg({ ok: true, text: `Wczytano ustawienia z pliku ${pending.file}.` });
+    };
+    const addAll = () => {
+      if (!pendingAll) return;
+      store.addLayouts(pendingAll.layouts);
+      setPendingAll(null);
+      setMsg({ ok: true, text: `Dodano ${layoutsCount(pendingAll.layouts.length)}.` });
+    };
+    return h("div", { className: "popup-section popup-stack pp-backup" },
+      h("div", { className: "popup-muted" }, "Kopia ustawień"),
+      h("div", { className: "popup-hint" }, "Wszystkie Twoje układy i ustawienia w jednym pliku: na inny komputer albo na zapas."),
+      h("div", { className: "pp-actions" },
+        small("Eksportuj do pliku", exportFile, "secondary"),
+        h("label", { className: "popup-btn popup-btn--control pp-file-btn pp-file-btn--backup" }, "Importuj z pliku",
+          h("input", { type: "file", accept: "application/json,.json", onChange: pick }))),
+      pending
+        ? h("div", { className: "pp-confirm" },
+            h("span", null, `Zastąpić wszystkie Twoje układy i ustawienia zawartością pliku ${pending.file} (${layoutsCount(pending.count)})? Obecnych własnych układów nie będzie.`),
+            h("div", { className: "pp-actions" },
+              small("Zastąp", apply, "danger"),
+              small("Anuluj", () => setPending(null))))
+        : null,
+      pendingAll
+        ? h("div", { className: "pp-confirm" },
+            h("span", null, `Dodać ${layoutsCount(pendingAll.layouts.length)} z pliku ${pendingAll.file} jako nowe własne układy? Istniejące zostają bez zmian.`),
+            h("div", { className: "pp-actions" },
+              small("Dodaj", addAll, "secondary"),
               small("Anuluj", () => setPendingAll(null))))
         : null,
       msg ? h(Notice, { variant: msg.ok ? "success" : "danger", children: msg.text }) : null);
@@ -385,7 +444,7 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
       h(LayoutPicker, { key: "uklad" }),
       h(Notice, null, "Zmiany działają od razu i są zapisywane w tej przeglądarce."),
       h(Layout, { s: c.settings }),
-      h(ShowHide, null), h(MainButtons, { c }), h(Categories, { c }), h(Transfer, { c }));
+      h(ShowHide, null), h(MainButtons, { c }), h(Categories, { c }), h(Transfer, { c }), h(Backup, null));
   }
   return h(Editor);
 }

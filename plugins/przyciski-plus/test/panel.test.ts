@@ -253,6 +253,15 @@ describe("panel", () => {
     expect(z("#przyciski-plus-popovers .pp-menu")).toBeGreaterThanOrEqual(10100);
     expect(z("#przyciski-plus-popovers .pp-edit")).toBeGreaterThan(1040);
   });
+  it("nagłówek okienka kategorii: stałe odstępy (bez procentów motywu) i tytuł bez skracania", () => {
+    const css = PANEL_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const head = css.match(/body\.theme-forged #przyciski-plus-popovers \.pp-pop-head \{([^}]*)\}/)![1];
+    expect(head).toMatch(/gap: 9px/);
+    expect(head).toMatch(/padding: 5px 12px 0 15px/);
+    expect(head).not.toMatch(/%/);
+    const title = css.match(/#przyciski-plus-popovers \.pp-pop-title \{([^}]*)\}/)![1];
+    expect(title).toMatch(/flex: none/);
+  });
   it("opcja „pokaż przełącznik” wyłączona: brak przełącznika, schowane przyciski wracają", () => {
     const { root, store } = setup(cfg);
     store.setHidden(true);
