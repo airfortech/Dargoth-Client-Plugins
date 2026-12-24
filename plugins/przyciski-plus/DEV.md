@@ -33,3 +33,17 @@ W katalogu pluginu: `yarn install`, `yarn typecheck`, `yarn test`, `yarn build`.
   zmienne albo reguły, wygląd trzeba będzie poprawić.
 - Gdy klient pokazuje okno logowania (klasa `auth-open` na `body`), panel i okienka są
   ukryte. To klasa klienta, którą autor może zmienić.
+- Warstwy: panel ma `z-index: 1`, okienka kategorii 2, więc okna klienta (100) i okienka
+  innych pluginów leżą nad nimi. Menu pod prawym klikiem (10100) i formularz przycisku (1041)
+  są wysoko. Warstwa okienek (`#przyciski-plus-popovers`) nie tworzy własnego kontekstu warstw.
+- Powiadomienia klienta (`#notification-center` → `.toast-stack`) leżą w oknie gry, które
+  ma `mask` i przez to zamyka je w warstwie tekstu gry: żaden `z-index` panelu nie postawi ich
+  nad przyciskami. `src/toastAvoid.ts` obserwuje obszar powiadomień i daje przykrytym
+  przyciskom i okienkom `data-under-toast` (prawie przezroczyste, bez kliknięć). Zależy od
+  tych dwóch selektorów klienta.
+- Nagłówek okna w Forge liczy odstępy w % szerokości (`clamp(...)` w `windows.css`), co przy
+  szerokości dobieranej do treści daje 0; okienko kategorii ma stałe odstępy nagłówka.
+- Kopia ustawień: wspólny format z `my-plugins/shared/settingsBackup.ts`, `data` to klucze
+  `uklady`, `ukryte`, `przelacznik` (`src/backup.ts`). Dawny klucz `konfiguracja` nie trafia
+  do pliku. Pliki jednego układu (`version`, `buttons`, `categories`) i dawne pliki
+  wszystkich układów (`kind: "przyciski-plus-uklady"`) nadal się wczytują (`src/transfer.ts`).

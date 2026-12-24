@@ -2,8 +2,7 @@
 
 ## [1.0.0]
 
-Pierwsze wydanie. Panel własnych przycisków na oknie gry. Komenda idzie
-tylko po kliknięciu przycisku.
+Pierwsze wydanie. Panel własnych przycisków na oknie gry.
 
 - Przyciski wysyłają komendę albo alias, albo otwierają okienko kategorii
   z przyciskami w sekcjach.
@@ -15,5 +14,4 @@ tylko po kliknięciu przycisku.
 - Menu pod prawym kliknięciem: edycja, dodawanie, przenoszenie i usuwanie
   przycisków i sekcji.
 - Eksport i import jednego układu (plik, schowek, wklejony JSON) oraz
-  „Kopia ustawień”: wszystkie układy i ustawienia w jednym pliku, takim
-  samym jak w innych pluginach.
+  „Kopia ustawień”.

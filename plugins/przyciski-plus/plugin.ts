@@ -13,7 +13,7 @@ import { markUnderToasts, watchToasts } from "./src/toastAvoid";
 
 export const stableId = "przyciski-plus";
 
-const VERSION = "0.11.0";
+const VERSION = "1.0.0";
 let cleanup: Array<() => void> = [];
 
 export async function init(api: PluginApi): Promise<PluginInfo> {
@@ -77,8 +77,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
 
   return {
     name: "Przyciski+",
-    version: "0.11.0",
-    description: "Własne przyciski: komendy, aliasy i kategorie w okienkach. Ustawienia w oknie Przyciski+ (menu Wtyczki).",
+    version: "1.0.0",
+    description: "Panel przycisków w oknie gry, który można intuicyjnie konfigurować.",
   };
 }
 
