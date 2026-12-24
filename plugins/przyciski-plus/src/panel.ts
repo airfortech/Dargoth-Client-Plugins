@@ -191,6 +191,34 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     if (dx) bar.style.left = `${-4 + dx}px`;
   };
 
+  /**
+   * Przełącznik w osi układu (z boku przycisków przy wyrównaniu do środka) ma długość obrysu
+   * przycisków, nie stałej ramki, w której przyciski są wyśrodkowane.
+   */
+  const fitToggle = () => {
+    const t = root.querySelector<HTMLElement>(":scope > .pp-toggle");
+    if (!t) return;
+    t.style.top = t.style.height = t.style.left = t.style.width = "";
+    const side = root.getAttribute("data-toggle");
+    const vertical = root.getAttribute("data-orient") === "v";
+    const alongMain = vertical ? side === "start" || side === "end" : side === "top" || side === "bottom";
+    if (!alongMain) return;
+    const btns = Array.from(root.querySelectorAll(":scope > .pp-btn")).map((b) => b.getBoundingClientRect());
+    if (!btns.length) return;
+    const r = root.getBoundingClientRect();
+    if (vertical) {
+      const top = Math.min(...btns.map((b) => b.top));
+      const bottom = Math.max(...btns.map((b) => b.top + b.height));
+      t.style.top = `${Math.round(top - r.top)}px`;
+      t.style.height = `${Math.round(bottom - r.top) - Math.round(top - r.top)}px`;
+    } else {
+      const left = Math.min(...btns.map((b) => b.left));
+      const right = Math.max(...btns.map((b) => b.left + b.width));
+      t.style.left = `${Math.round(left - r.left)}px`;
+      t.style.width = `${Math.round(right - r.left) - Math.round(left - r.left)}px`;
+    }
+  };
+
   /** Pomiar strony z grubością widocznej ramki okien motywu. */
   const measurePanel = (): PanelMeasure => ({ ...measure(doc), frame: frameOf(doc) });
 
@@ -215,6 +243,7 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
       root.style.height = `${h}px`;
     }
     placeHandle();
+    fitToggle();
     actions.onLayout?.();
   };
 
@@ -322,6 +351,35 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     return grip;
   };
 
+  /** Przełącznik pokaż/ukryj: pierwszy w ramce, zostaje widoczny po schowaniu przycisków. */
+  type ToggleSide = "top" | "bottom" | "start" | "end";
+  /**
+   * Strona przełącznika: po stronie wyrównania w osi układu (pionowo góra/dół, poziomo lewa/prawa).
+   * Przy środku w tej osi przełącznik stoi z boku przycisków, po stronie wyrównania w drugiej osi.
+   */
+  const toggleSide = (vertical: boolean, anchor: Config["settings"]["anchor"]): ToggleSide => {
+    const row = anchorRow(anchor);
+    const col = anchorCol(anchor);
+    if (vertical) return row === 0 ? "top" : row === 2 ? "bottom" : col === 0 ? "start" : "end";
+    return col === 0 ? "start" : col === 2 ? "end" : row === 2 ? "bottom" : "top";
+  };
+  const ARROWS: Record<ToggleSide, [string, string]> = { top: ["▴", "▾"], bottom: ["▾", "▴"], start: ["◂", "▸"], end: ["▸", "◂"] };
+
+  /** Przełącznik pokaż/ukryj: przy przyciskach, zostaje widoczny po schowaniu przycisków. */
+  const makeToggle = (side: ToggleSide): HTMLElement => {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = "pp-toggle";
+    const shown = !store.hidden;
+    // Strzałka „ukryj” wskazuje krawędź, do której przyciski się chowają.
+    b.textContent = ARROWS[side][shown ? 0 : 1];
+    b.title = shown ? "Ukryj przyciski" : "Pokaż przyciski";
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-expanded", String(shown));
+    b.addEventListener("click", () => store.setHidden(shown));
+    return b;
+  };
+
   const render = () => {
     const config = store.get();
     const edit = store.editMode;
@@ -330,7 +388,27 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
     if (edit) root.setAttribute("data-edit", "");
     else root.removeAttribute("data-edit");
 
+    root.setAttribute("data-orient", config.settings.orientation === "vertical" ? "v" : "h");
     if (edit) root.append(makeToolbar(), makeGrip());
+    const vertical = config.settings.orientation === "vertical";
+    // Poziomo przy wyrównaniu do prawej przełącznik stoi po prawej, za przyciskami.
+    const tSide = toggleSide(vertical, config.settings.anchor);
+    const toggleEnd = tSide === "end" || tSide === "bottom";
+    const toggle = !edit && store.showToggle && config.buttons.length > 0 ? makeToggle(tSide) : null;
+    if (toggle && !toggleEnd) root.appendChild(toggle);
+    const hidden = store.hidden && !edit;
+    // Poziomo przy wyrównaniu do boku przełącznik leży poza przepływem, na całą wysokość wszystkich
+    // rzędów (ramka rezerwuje na niego miejsce). Schowany panel ma tylko przełącznik: wtedy w przepływie.
+    const side = toggle && !hidden ? tSide : null;
+    if (side) root.setAttribute("data-toggle", side);
+    else root.removeAttribute("data-toggle");
+    if (hidden) root.setAttribute("data-hidden", "");
+    else root.removeAttribute("data-hidden");
+    if (hidden) {
+      if (toggle) root.appendChild(toggle);
+      applyStyle();
+      return;
+    }
     if (config.buttons.length === 0 && edit) {
       const hint = doc.createElement("span");
       hint.className = "pp-hint";
@@ -378,6 +456,7 @@ export function createPanel(doc: Document, store: Store, actions: PanelActions):
       }
       root.appendChild(el);
     });
+    if (toggle && toggleEnd) root.appendChild(toggle);
     applyStyle();
   };
 

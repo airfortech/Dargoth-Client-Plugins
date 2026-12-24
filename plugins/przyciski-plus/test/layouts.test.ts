@@ -155,3 +155,31 @@ describe("anulowanie trybu edycji", () => {
     expect(store.get().buttons.some((b) => b.id === "x")).toBe(true);
   });
 });
+
+describe("ukrywanie przycisków", () => {
+  it("stan zapisany w pamięci przeglądarki, wspólny dla układów; tryb edycji pokazuje przyciski", () => {
+    const m = memory();
+    const store = createStore(m);
+    expect(store.hidden).toBe(false);
+    let n = 0;
+    store.subscribe(() => n++);
+    store.setHidden(true);
+    expect(n).toBe(1);
+    expect(createStore(m).hidden).toBe(true);
+    store.select(EMPTY_LAYOUT_ID);
+    expect(store.hidden).toBe(true);
+    store.setEditMode(true);
+    expect(store.hidden).toBe(false);
+    expect(createStore(m).hidden).toBe(false);
+  });
+});
+
+describe("opcja przełącznika", () => {
+  it("domyślnie włączona, zapisana w pamięci przeglądarki", () => {
+    const m = memory();
+    const store = createStore(m);
+    expect(store.showToggle).toBe(true);
+    store.setShowToggle(false);
+    expect(createStore(m).showToggle).toBe(false);
+  });
+});

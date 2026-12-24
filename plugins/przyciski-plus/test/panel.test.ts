@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sanitizeConfig } from "../src/model";
 import { createPanel } from "../src/panel";
+import { PANEL_CSS } from "../src/panelCss";
 import { createStore } from "../src/store";
 
 function setup(raw: unknown) {
@@ -45,7 +46,7 @@ describe("panel", () => {
   });
   it("kategoria nieistniejąca jest disabled, istniejąca otwiera okno", () => {
     const { root, open } = setup(cfg);
-    const btns = root().querySelectorAll("button");
+    const btns = root().querySelectorAll<HTMLButtonElement>(".pp-btn");
     expect(btns[2].disabled).toBe(true);
     btns[3].click();
     expect(open).toHaveBeenCalledWith("k1", "d");
@@ -146,6 +147,109 @@ describe("panel", () => {
     tool("Anuluj").click();
     expect(store.editMode).toBe(false);
     expect(store.get().buttons.map((b) => b.id)).toEqual(["a", "b", "c", "d"]);
+  });
+  it("przełącznik pokaż/ukryj: ukryte zostaje tylko przełącznik; w trybie edycji go nie ma", () => {
+    const { root, store } = setup(cfg);
+    const toggle = () => root().querySelector<HTMLButtonElement>(".pp-toggle")!;
+    // panel pionowy wyrównany do dołu: przełącznik u dołu, za przyciskami
+    expect(root().lastElementChild).toBe(toggle());
+    expect(toggle().textContent).toBe("▾");
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(toggle().title).toBe("Ukryj przyciski");
+    toggle().click();
+    expect(store.hidden).toBe(true);
+    expect(root().hasAttribute("data-hidden")).toBe(true);
+    expect(root().querySelectorAll(".pp-btn")).toHaveLength(0);
+    expect(toggle().title).toBe("Pokaż przyciski");
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    toggle().click();
+    expect(root().querySelectorAll(".pp-btn")).toHaveLength(4);
+    store.setEditMode(true);
+    expect(root().querySelector(".pp-toggle")).toBeNull();
+  });
+  it("przełącznik: poziomo przy wyrównaniu do prawej stoi po prawej (ostatni), inaczej pierwszy", () => {
+    const { root, store } = setup({ ...cfg, settings: { ...cfg.settings, orientation: "horizontal", anchor: 9 } });
+    expect(root().lastElementChild!.classList.contains("pp-toggle")).toBe(true);
+    expect(root().querySelector(".pp-toggle")!.textContent).toBe("▸");
+    store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 7 } }));
+    expect(root().firstElementChild!.classList.contains("pp-toggle")).toBe(true);
+    expect(root().querySelector(".pp-toggle")!.textContent).toBe("◂");
+  });
+  it("przełącznik w panelu poziomym na całą wysokość rzędów: przy wyrównaniu do boku poza przepływem", () => {
+    const { root, store } = setup({ ...cfg, settings: { ...cfg.settings, orientation: "horizontal", anchor: 9 } });
+    const mark = () => root().getAttribute("data-toggle");
+    expect(mark()).toBe("end");
+    store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 1 } }));
+    expect(mark()).toBe("start");
+    store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 8 } }));
+    expect(mark()).toBe("top");
+    store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 9 } }));
+    store.setHidden(true);
+    expect(mark()).toBeNull();
+    store.setHidden(false);
+    store.update((c) => ({ ...c, settings: { ...c.settings, orientation: "vertical" } }));
+    // pionowo: nad kolumnami (u dołu, gdy panel jest wyrównany do dołu), na całą ich szerokość
+    expect(mark()).toBe("top");
+    store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 3 } }));
+    expect(mark()).toBe("bottom");
+    store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 6 } }));
+    expect(mark()).toBe("end");
+    const css = PANEL_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = css.match(/#przyciski-plus-panel\[data-toggle\] \.pp-toggle \{([^}]*)\}/)![1];
+    expect(rule).toMatch(/position: absolute/);
+    expect(css).toMatch(/\[data-toggle="top"\] \{[^}]*padding-top/);
+    expect(css).toMatch(/\[data-toggle="bottom"\] \{[^}]*padding-bottom/);
+    expect(css).toMatch(/\[data-toggle="end"\] \{[^}]*padding-right/);
+    expect(css).toMatch(/\[data-toggle="start"\] \{[^}]*padding-left/);
+  });
+  it("strona przełącznika dla każdego wyrównania; przy środku w osi układu stoi z boku przycisków", () => {
+    const side = (orientation: string, anchor: number) => {
+      document.body.innerHTML = "";
+      const { root } = setup({ ...cfg, settings: { ...cfg.settings, orientation, anchor } });
+      return [root().getAttribute("data-toggle"), root().querySelector(".pp-toggle")!.textContent];
+    };
+    // pionowo: góra/dół, a przy środku w pionie lewa/prawa (po stronie wyrównania w poziomie)
+    expect(side("vertical", 9)).toEqual(["top", "▴"]);
+    expect(side("vertical", 3)).toEqual(["bottom", "▾"]);
+    expect(side("vertical", 6)).toEqual(["end", "▸"]);
+    expect(side("vertical", 4)).toEqual(["start", "◂"]);
+    // poziomo: lewa/prawa, a przy środku w poziomie góra/dół (po stronie wyrównania w pionie)
+    expect(side("horizontal", 9)).toEqual(["end", "▸"]);
+    expect(side("horizontal", 7)).toEqual(["start", "◂"]);
+    expect(side("horizontal", 8)).toEqual(["top", "▴"]);
+    expect(side("horizontal", 2)).toEqual(["bottom", "▾"]);
+  });
+  it("przy środku przełącznik ma rozmiar obrysu przycisków, nie całej ramki", () => {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const r = (l: number, t: number, w: number, h: number) => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t, toJSON() {} }) as DOMRect;
+      if (this.id === "przyciski-plus-panel") return r(500, 0, 120, 600);
+      if (this.classList.contains("pp-btn")) {
+        const i = Array.from(this.parentElement!.querySelectorAll(".pp-btn")).indexOf(this);
+        return r(500, 200 + i * 30, 100, 26);
+      }
+      return r(0, 0, 0, 0);
+    });
+    const { root } = setup({ ...cfg, settings: { ...cfg.settings, orientation: "vertical", anchor: 6 } });
+    const t = root().querySelector<HTMLElement>(".pp-toggle")!;
+    expect(t.style.top).toBe("200px");
+    expect(t.style.height).toBe("116px");
+    rect.mockRestore();
+  });
+  it("opcja „pokaż przełącznik” wyłączona: brak przełącznika, schowane przyciski wracają", () => {
+    const { root, store } = setup(cfg);
+    store.setHidden(true);
+    store.setShowToggle(false);
+    expect(store.hidden).toBe(false);
+    expect(root().querySelector(".pp-toggle")).toBeNull();
+    expect(root().querySelectorAll(".pp-btn")).toHaveLength(4);
+    store.setShowToggle(true);
+    expect(root().querySelector(".pp-toggle")).not.toBeNull();
+  });
+  it("przełącznik ma pełne tło (tekst gry pod spodem go nie zasłania)", () => {
+    const css = PANEL_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rule = css.match(/#przyciski-plus-panel \.pp-toggle \{([^}]*)\}/)![1];
+    expect(rule).not.toMatch(/opacity/);
+    expect(rule).not.toMatch(/transparent/);
   });
   it("poza trybem edycji nie ma znaczków ✎", () => {
     const { root } = setup(cfg);

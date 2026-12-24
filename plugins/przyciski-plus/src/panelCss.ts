@@ -60,6 +60,34 @@ export const PANEL_CSS = `
 #${PANEL_ID} .pp-grip--y.pp-end { top: calc(100% + 4px); }
 #${PANEL_ID} .pp-grip--y.pp-start { bottom: calc(100% + 4px); }
 
+/* Przełącznik pokaż/ukryj: pierwszy w ramce, cienki pasek (pionowo) albo wąska kolumna (poziomo). */
+#${PANEL_ID} .pp-toggle {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; min-height: 16px; padding: 0 4px; border-radius: 4px; font-size: 10px; line-height: 1; pointer-events: auto;
+  /* Pełne tło: tekst gry pod spodem nie prześwituje. */
+  color: color-mix(in srgb, var(--theme-text, #f1f5f9) 75%, var(--theme-ground, #161a24));
+  background: var(--theme-ground, #161a24);
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #6da7da) 45%, var(--theme-ground, #161a24));
+  box-shadow: 0 1px 3px rgba(0,0,0,.6);
+  transition: color .15s, border-color .15s;
+}
+#${PANEL_ID}[data-orient="h"] .pp-toggle { align-self: stretch; }
+/* Poziomo przy wyrównaniu do boku: przełącznik na całą wysokość rzędów, ramka robi mu miejsce. */
+#${PANEL_ID}[data-toggle] .pp-toggle { position: absolute; }
+#${PANEL_ID}[data-toggle="end"] .pp-toggle, #${PANEL_ID}[data-toggle="start"] .pp-toggle { top: 0; bottom: 0; width: 18px; }
+#${PANEL_ID}[data-toggle="end"] .pp-toggle { right: 0; }
+#${PANEL_ID}[data-toggle="start"] .pp-toggle { left: 0; }
+/* Pionowo: nad kolumnami (u dołu przy wyrównaniu do dołu), na całą ich szerokość. */
+#${PANEL_ID}[data-toggle="top"] .pp-toggle, #${PANEL_ID}[data-toggle="bottom"] .pp-toggle { left: 0; right: 0; height: 16px; }
+#${PANEL_ID}[data-toggle="top"] .pp-toggle { top: 0; }
+#${PANEL_ID}[data-toggle="bottom"] .pp-toggle { bottom: 0; }
+#${PANEL_ID}[data-toggle="top"] { padding-top: calc(16px + var(--pp-gap, 4px)); }
+#${PANEL_ID}[data-toggle="bottom"] { padding-bottom: calc(16px + var(--pp-gap, 4px)); }
+#${PANEL_ID}[data-toggle="end"] { padding-right: calc(18px + var(--pp-gap, 4px)); }
+#${PANEL_ID}[data-toggle="start"] { padding-left: calc(18px + var(--pp-gap, 4px)); }
+#${PANEL_ID} .pp-toggle:hover, #${PANEL_ID} .pp-toggle:focus-visible, #${PANEL_ID}[data-hidden] .pp-toggle { color: var(--theme-text, #f1f5f9); border-color: var(--theme-accent, #6da7da); }
+#${PANEL_ID}[data-hidden] .pp-toggle { min-width: 22px; min-height: 22px; font-size: 12px; }
+
 /* Narzędzia trybu edycji (pasek panelu, przyciski sekcji w okienku). */
 #${PANEL_ID} .pp-tool, #${POPOVERS_ID} .pp-tool {
   all: unset; opacity: 1; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;

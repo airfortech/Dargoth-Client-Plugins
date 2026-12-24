@@ -1,7 +1,7 @@
 import type { Rect } from "../../../shared/placement";
 import { anchorCol, anchorRow, measure } from "../../../shared/placement";
 import { frameOf, refRect } from "./layout";
-import type { Category, Config, PopupSide } from "./model";
+import type { Category, Config, PanelSettings, PopupSide } from "./model";
 import { clearPlaceholder, endDrag, phIndex, placeholder, startDrag, track } from "./dnd";
 import type { EditTarget } from "./buttonEditor";
 import * as ops from "./editorOps";
@@ -54,6 +54,21 @@ export function popoverPosition(
   };
 }
 
+/**
+ * Obrys przycisków panelu (z przełącznikiem), bez narzędzi trybu edycji. Ramka panelu bywa dużo
+ * większa od przycisków (np. poziomo na całą szerokość okna gry), a okienko ma stać przy przyciskach.
+ */
+export function contentRect(panel: Element): Rect {
+  const items = Array.from(panel.querySelectorAll(":scope > .pp-btn, :scope > .pp-toggle, :scope > .pp-hint")).map((e) => e.getBoundingClientRect());
+  const r0 = panel.getBoundingClientRect();
+  if (items.length === 0) return { left: r0.left, top: r0.top, width: r0.width, height: r0.height };
+  const left = Math.min(...items.map((r) => r.left));
+  const top = Math.min(...items.map((r) => r.top));
+  const right = Math.max(...items.map((r) => r.left + r.width));
+  const bottom = Math.max(...items.map((r) => r.top + r.height));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 const MAX_WIDTH = 560;
 const MIN_WIDTH = 120;
 const MIN_HEIGHT = 80;
@@ -100,10 +115,25 @@ function sideSpace(bounds: Rect, panel: Rect, side: PopupSide): number {
  * Strona, po której stanie okienko: wybrana, a przeciwna tylko wtedy, gdy po wybranej
  * nie zmieści się nawet najwęższe okienko (a po przeciwnej tak). Inaczej nachodziłoby na panel.
  */
+/**
+ * Strona okienka przed sprawdzeniem miejsca. Poziomo zawsze pod panelem albo nad nim (nad, gdy
+ * panel jest wyrównany do dołu); pionowo strona wybrana w ustawieniach.
+ */
+export function preferredSide(s: PanelSettings): PopupSide {
+  if (s.orientation === "horizontal") return anchorRow(s.anchor) === 2 ? "above" : "below";
+  return s.popupSide;
+}
+
 export function effectiveSide(bounds: Rect, panel: Rect, side: PopupSide): PopupSide {
   const min = side === "left" || side === "right" ? MIN_WIDTH : MIN_HEIGHT;
   if (sideSpace(bounds, panel, side) >= min) return side;
-  return sideSpace(bounds, panel, OPPOSITE[side]) >= min ? OPPOSITE[side] : side;
+  if (sideSpace(bounds, panel, OPPOSITE[side]) >= min) return OPPOSITE[side];
+  // Po żadnej z dwóch stron nie ma miejsca (np. z boku panelu poziomego na całą szerokość okna):
+  // okienko idzie w drugiej osi, tam gdzie jest więcej miejsca.
+  const cross: PopupSide[] = side === "left" || side === "right" ? ["below", "above"] : ["right", "left"];
+  const crossMin = side === "left" || side === "right" ? MIN_HEIGHT : MIN_WIDTH;
+  const best = cross.reduce((a, b) => (sideSpace(bounds, panel, b) > sideSpace(bounds, panel, a) ? b : a));
+  return sideSpace(bounds, panel, best) >= crossMin ? best : side;
 }
 
 /** Prostokąt powiększony o `f` z każdej strony (panel razem z ramką okienka motywu). */
@@ -389,11 +419,10 @@ export function createCategoryPopovers(
     if (!panelEl) return;
     // Okienko mieści się w oknie odniesienia panelu: oknie gry albo przeglądarce.
     const bounds = refRect(s, measure(doc));
-    const r0 = panelEl.getBoundingClientRect();
     // Okienko stoi tak, żeby jego widoczna ramka (w Kuźni 4 px w głąb) była równo z przyciskami:
-    // liczymy od panelu powiększonego o tę ramkę.
-    const pr = expandRect({ left: r0.left, top: r0.top, width: r0.width, height: r0.height }, frameOf(doc));
-    const side = effectiveSide(bounds, pr, s.popupSide);
+    // liczymy od obrysu przycisków powiększonego o tę ramkę.
+    const pr = expandRect(contentRect(panelEl), frameOf(doc));
+    const side = effectiveSide(bounds, pr, preferredSide(s));
     const alignRight = anchorCol(s.anchor) === 2;
     const alignBottom = anchorRow(s.anchor) === 2;
     const lim = popoverLimits(bounds, pr, side, alignRight, alignBottom);
@@ -419,6 +448,10 @@ export function createCategoryPopovers(
     if (store.editMode) layer.setAttribute("data-edit", "");
     else layer.removeAttribute("data-edit");
     for (const [id, { el, buttonId }] of open) {
+      if (store.hidden) {
+        close(id);
+        continue;
+      }
       const cat = config.categories.find((c) => c.id === id);
       const btn = config.buttons.find((b) => b.id === buttonId);
       if (!cat || !btn || btn.kind !== "category" || btn.categoryId !== id) close(id);

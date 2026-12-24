@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCategoryPopovers, effectiveSide, expandRect, popoverLimits, popoverPosition } from "../src/categoryPopover";
+import { DEFAULT_SETTINGS } from "../src/model";
+import { contentRect, createCategoryPopovers, preferredSide, effectiveSide, expandRect, popoverLimits, popoverPosition } from "../src/categoryPopover";
 import { createPanel } from "../src/panel";
 import { createStore } from "../src/store";
 
@@ -64,13 +65,20 @@ describe("popoverPosition", () => {
     const p = popoverPosition(panel, { width: lim.maxWidth, height: 300 }, game, "left", true, false);
     expect(p.left + lim.maxWidth).toBe(panel.left - 6);
   });
+  it("effectiveSide: z boku nie ma miejsca po żadnej stronie (panel poziomo na całą szerokość): pod albo nad panelem", () => {
+    const game = { left: 0, top: 0, width: 650, height: 600 };
+    expect(effectiveSide(game, { left: 95, top: 13, width: 553, height: 35 }, "left")).toBe("below");
+    expect(effectiveSide(game, { left: 95, top: 540, width: 553, height: 35 }, "right")).toBe("above");
+  });
   it("effectiveSide: wybrana strona, a przeciwna tylko gdy po wybranej nie zmieści się nawet najwęższe okienko", () => {
     const game = { left: 0, top: 0, width: 800, height: 500 };
     expect(effectiveSide(game, { left: 400, top: 10, width: 150, height: 200 }, "left")).toBe("left");
     expect(effectiveSide(game, { left: 70, top: 10, width: 600, height: 40 }, "left")).toBe("right");
     expect(effectiveSide(game, { left: 10, top: 450, width: 600, height: 40 }, "below")).toBe("above");
-    // brak miejsca po obu stronach: zostaje wybrana
-    expect(effectiveSide(game, { left: 60, top: 10, width: 680, height: 40 }, "left")).toBe("left");
+    // brak miejsca po obu bokach: pod panelem (tam jest miejsce)
+    expect(effectiveSide(game, { left: 60, top: 10, width: 680, height: 40 }, "left")).toBe("below");
+    // nigdzie nie ma miejsca: zostaje wybrana
+    expect(effectiveSide(game, { left: 60, top: 10, width: 680, height: 470 }, "left")).toBe("left");
   });
   it("górna krawędź okienka równo z górną krawędzią panelu, także gdy panel leży przy samej krawędzi okna", () => {
     const game = { left: 0, top: 0, width: 800, height: 500 };
@@ -92,6 +100,43 @@ describe("popoverPosition", () => {
   it("strona nie przeskakuje, gdy brak miejsca: okienko tylko mieści się w oknie", () => {
     const low = { left: 10, top: 500, width: 400, height: 60 };
     expect(popoverPosition(low, size, view, "below", false, false)).toEqual({ left: 10, top: 396 });
+  });
+});
+
+describe("strona okienka z ustawień", () => {
+  it("poziomo: pod panelem, a nad nim, gdy panel jest wyrównany do dołu; pionowo: strona z ustawień", () => {
+    const base = { ...DEFAULT_SETTINGS, popupSide: "left" as const };
+    expect(preferredSide({ ...base, orientation: "horizontal", anchor: 9 })).toBe("below");
+    expect(preferredSide({ ...base, orientation: "horizontal", anchor: 4 })).toBe("below");
+    expect(preferredSide({ ...base, orientation: "horizontal", anchor: 1 })).toBe("above");
+    expect(preferredSide({ ...base, orientation: "vertical", anchor: 9 })).toBe("left");
+  });
+});
+
+describe("okienko liczy od przycisków, nie od całej ramki", () => {
+  const box = (l: number, t: number, w: number, h: number) => () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h, x: l, y: t, toJSON() {} }) as DOMRect;
+  it("ramka szersza od przycisków (układ poziomy wyrównany do prawej): obrys samych przycisków i przełącznika", () => {
+    const root = document.createElement("div");
+    root.getBoundingClientRect = box(0, 10, 1000, 300);
+    const add = (cls: string, l: number, w: number) => {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.getBoundingClientRect = box(l, 10, w, 24);
+      root.appendChild(b);
+    };
+    add("pp-btn", 800, 80);
+    add("pp-btn", 884, 80);
+    add("pp-toggle", 968, 22);
+    const bar = document.createElement("div");
+    bar.className = "pp-toolbar";
+    bar.getBoundingClientRect = box(0, -30, 300, 22);
+    root.appendChild(bar);
+    expect(contentRect(root)).toEqual({ left: 800, top: 10, width: 190, height: 24 });
+  });
+  it("bez przycisków: cała ramka", () => {
+    const root = document.createElement("div");
+    root.getBoundingClientRect = box(5, 6, 70, 80);
+    expect(contentRect(root)).toEqual({ left: 5, top: 6, width: 70, height: 80 });
   });
 });
 
@@ -136,6 +181,13 @@ describe("okienka kategorii", () => {
     mainBtn().click();
     expect(pop()).toBeNull();
     expect(mainBtn().getAttribute("aria-expanded")).toBe("false");
+  });
+  it("ukrycie przycisków zamyka okienko kategorii", () => {
+    const { store, mainBtn, pop } = setup();
+    mainBtn().click();
+    expect(pop()).not.toBeNull();
+    store.setHidden(true);
+    expect(pop()).toBeNull();
   });
   it("klik przycisku w okienku wysyła komendę i nie zamyka okienka; pusta komenda nic nie robi", () => {
     const { mainBtn, pop, run } = setup();

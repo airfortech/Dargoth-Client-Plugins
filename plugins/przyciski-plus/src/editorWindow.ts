@@ -1,6 +1,6 @@
 import type { PluginApi } from "@arkadia/plugin-types";
 import * as ops from "./editorOps";
-import { ANCHOR_ARROWS, ANCHOR_NAMES, offBounds, offsetLabels, type Anchor, type Measure, type Rect } from "../../../shared/placement";
+import { ANCHOR_ARROWS, ANCHOR_NAMES, anchorRow, offBounds, offsetLabels, type Anchor, type Measure, type Rect } from "../../../shared/placement";
 import type { TextTone } from "./colors";
 import { createFields } from "./fields";
 import { refRect } from "./layout";
@@ -102,11 +102,27 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
         h(NumUnit, { label: vertical ? "Wysokość panelu" : "Szerokość panelu", hint: s.maxUnit === "%" ? `W % ${vertical ? "wysokości" : "szerokości"} ${refName}.` : "W pikselach.", value: s.maxSize, unit: s.maxUnit, bounds: maxBounds(s.maxUnit), full: vertical ? ref.height : ref.width, onCommit: (n: number, u: SizeUnit) => set({ maxSize: n, maxUnit: u }) }),
         h(ColorField, { label: "Domyślny kolor przycisków", value: s.buttonColor, onChange: (v: string) => set({ buttonColor: v }) })),
       h("div", { className: "pp-row2" },
-        h(Field, { label: "Okienko kategorii otwiera się", hint: "Zawsze w tym samym miejscu przy panelu; otwarcie kategorii zamyka poprzednią." },
-          h("select", { className: "popup-input popup-input--control", value: s.popupSide, onChange: (e: { target: { value: string } }) => set({ popupSide: e.target.value as PanelSettings["popupSide"] }) },
-            ...POPUP_SIDES.map((x) => h("option", { key: x.value, value: x.value }, x.label)))),
+        vertical
+          ? h(Field, { label: "Okienko kategorii otwiera się", hint: "Zawsze w tym samym miejscu przy panelu; otwarcie kategorii zamyka poprzednią." },
+              h("select", { className: "popup-input popup-input--control", value: s.popupSide, onChange: (e: { target: { value: string } }) => set({ popupSide: e.target.value as PanelSettings["popupSide"] }) },
+                ...POPUP_SIDES.map((x) => h("option", { key: x.value, value: x.value }, x.label))))
+          : h("div", { className: "pp-layout-note pp-popside-note" },
+              anchorRow(s.anchor) === 2
+                ? "Okienko kategorii otwiera się nad panelem (panel jest wyrównany do dołu)."
+                : "Okienko kategorii otwiera się pod panelem (nad nim, gdy panel jest wyrównany do dołu)."),
         h("div", null)),
-      h(Check, { label: "Tryb edycji: dodawanie i zmiana przycisków (✎), sekcji i okienek, przesuwanie i rozmiar panelu", checked: store.editMode, onChange: (e: { target: { checked: boolean } }) => store.setEditMode(e.target.checked) }));
+      h("div", { className: "pp-edit-row" },
+        h("button", { type: "button", className: "popup-btn popup-btn--control pp-edit-toggle", "aria-pressed": store.editMode, onClick: () => store.setEditMode(!store.editMode) },
+          h("span", { className: "pp-edit-dot", "aria-hidden": "true" }), `Tryb edycji: ${store.editMode ? "włączony" : "wyłączony"}`),
+        h("span", { className: "pp-layout-note" }, "Dodawanie i zmiana przycisków (✎), sekcji i okienek, przesuwanie i rozmiar panelu.")));
+  }
+
+  /** Pokazywanie i chowanie przycisków: ustawienie wspólne dla wszystkich układów. */
+  function ShowHide() {
+    return h("div", { className: "popup-section popup-stack pp-showhide" },
+      h("div", { className: "popup-muted" }, "Pokaż/ukryj przyciski"),
+      h(Check, { label: "Przełącznik pokaż/ukryj przy przyciskach", checked: store.showToggle, onChange: (e: { target: { checked: boolean } }) => store.setShowToggle(e.target.checked) }),
+      h("div", { className: "pp-layout-note" }, "Mały przycisk przy panelu chowa i pokazuje przyciski. Wspólne dla wszystkich układów; wyłączenie pokazuje schowane przyciski."));
   }
 
   function MainButtons({ c }: { c: Config }) {
@@ -368,7 +384,8 @@ export function createEditorContent(api: PluginApi, store: Store, env: EditorEnv
     return h("div", { className: "popup-stack", style: { padding: "10px 12px", boxSizing: "border-box" } },
       h(LayoutPicker, { key: "uklad" }),
       h(Notice, null, "Zmiany działają od razu i są zapisywane w tej przeglądarce."),
-      h(Layout, { s: c.settings }), h(MainButtons, { c }), h(Categories, { c }), h(Transfer, { c }));
+      h(Layout, { s: c.settings }),
+      h(ShowHide, null), h(MainButtons, { c }), h(Categories, { c }), h(Transfer, { c }));
   }
   return h(Editor);
 }

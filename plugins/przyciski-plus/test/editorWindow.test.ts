@@ -276,3 +276,49 @@ describe("wszystkie układy naraz", () => {
     expect(store.customLayouts().map((l) => l.name)).toEqual(["Mój układ", "Jeden"]);
   });
 });
+
+describe("opcja przełącznika pokaż/ukryj", () => {
+  it("pole w ustawieniach włącza i wyłącza przełącznik; nie tworzy kopii wbudowanego układu", () => {
+    const { el, store } = mount({});
+    act(() => store.select("wbudowany:aliasy-klienta"));
+    const sections = Array.from(el.querySelectorAll(".popup-section"));
+    const own = el.querySelector(".pp-showhide")!;
+    // osobna sekcja zaraz pod „Położenie panelu”
+    expect(sections[sections.indexOf(own) - 1].querySelector(".popup-muted")!.textContent).toBe("Położenie panelu");
+    const box = Array.from(own.querySelectorAll("label")).find((l) => l.textContent?.includes("Przełącznik pokaż/ukryj"))!.querySelector("input")!;
+    expect(box.checked).toBe(true);
+    act(() => box.click());
+    expect(store.showToggle).toBe(false);
+    expect(store.activeId).toBe("wbudowany:aliasy-klienta");
+  });
+});
+
+describe("strona okienka kategorii w ustawieniach", () => {
+  it("pionowo wybór strony; poziomo informacja: pod panelem albo nad nim", () => {
+    const { el, store } = mount({ settings: { orientation: "vertical", anchor: 9 } });
+    const label = () => Array.from(el.querySelectorAll("label")).some((l) => l.textContent?.startsWith("Okienko kategorii otwiera się"));
+    expect(label()).toBe(true);
+    act(() => store.update((c) => ({ ...c, settings: { ...c.settings, orientation: "horizontal" } })));
+    expect(label()).toBe(false);
+    expect(el.querySelector(".pp-popside-note")!.textContent).toContain("pod panelem");
+    act(() => store.update((c) => ({ ...c, settings: { ...c.settings, anchor: 3 } })));
+    expect(el.querySelector(".pp-popside-note")!.textContent).toContain("nad panelem");
+  });
+});
+
+describe("przycisk trybu edycji", () => {
+  it("przycisk wł./wył. zamiast pola: przełącza tryb edycji i pokazuje stan", () => {
+    const { el, store } = mount({});
+    const b = () => el.querySelector<HTMLButtonElement>(".pp-edit-toggle")!;
+    expect(b().textContent).toBe("Tryb edycji: wyłączony");
+    expect(b().getAttribute("aria-pressed")).toBe("false");
+    act(() => b().click());
+    expect(store.editMode).toBe(true);
+    expect(b().textContent).toBe("Tryb edycji: włączony");
+    expect(b().getAttribute("aria-pressed")).toBe("true");
+    act(() => b().click());
+    expect(store.editMode).toBe(false);
+    expect(Array.from(el.querySelectorAll("label")).some((l) => l.textContent?.startsWith("Tryb edycji"))).toBe(false);
+  });
+});
+

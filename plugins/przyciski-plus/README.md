@@ -35,16 +35,35 @@ Nowy, pusty układ zaczyna od takich ustawień:
 | Szerokość panelu | 100% okna gry |
 | Odstęp między przyciskami | 4 px |
 | Domyślny kolor przycisków | z motywu |
-| Okienko kategorii otwiera się | pod panelem |
+| Okienko kategorii otwiera się | pod panelem (poziomo zawsze pod albo nad, zależnie od wyrównania) |
 | Dołącz układ panelu do eksportu | włączone |
 
 Przyciski, które nie mieszczą się w jednym rzędzie, przechodzą do
 następnego. Panel nigdy nie wychodzi poza okno gry.
 
+## Chowanie przycisków
+
+W panelu jest mały przełącznik po stronie wyrównania panelu:
+- w pionowym nad przyciskami (▴), a przy wyrównaniu do dołu pod nimi (▾),
+  na całą szerokość wszystkich kolumn,
+- w poziomym przed przyciskami (◂), a przy wyrównaniu do prawej za nimi (▸),
+  na całą wysokość wszystkich rzędów.
+- przy wyrównaniu do środka stoi z boku przycisków, na ich całą długość:
+  w pionowym z lewej albo prawej (po stronie wyrównania), w poziomym nad
+  przyciskami albo pod nimi (pod, gdy panel jest wyrównany do dołu).
+
+Chowa przyciski i zostawia sam przełącznik, który pokazuje je z powrotem.
+Schowanie zamyka otwarte okienko kategorii. Przyciski zostają schowane po
+przeładowaniu i po zmianie układu. Tryb edycji zawsze je pokazuje.
+
+Przełącznik wyłączysz w oknie Przyciski+, w sekcji „Pokaż/ukryj przyciski”
+(domyślnie włączony, wspólny dla wszystkich układów).
+Wyłączenie pokazuje schowane przyciski.
+
 ## Dodawanie i zmiana przycisków
 
 Najprościej w **trybie edycji**: Menu → Wtyczki → „Tryb edycji przycisków”
-(albo przełącznik w oknie Przyciski+). Wtedy:
+(albo przycisk „Tryb edycji” w oknie Przyciski+). Wtedy:
 
 - nad panelem pojawia się pasek z przyciskami „Przesuń” (przeciągnij,
   żeby przenieść panel), „+ Przycisk”, „Anuluj” i „Gotowe”,
@@ -71,7 +90,11 @@ jasny albo ciemny, żeby był czytelny; możesz to ustawić ręcznie.
 
 ## Okienka kategorii
 
-Okienko otwiera się przy panelu, po stronie wybranej w ustawieniach.
+Okienko otwiera się przy przyciskach panelu (nie przy całej ramce, która
+w układzie poziomym może być dużo szersza). W panelu poziomym otwiera się
+pod przyciskami, a nad nimi, gdy panel jest wyrównany do dołu. W panelu
+pionowym stronę wybierasz w ustawieniach; gdy z obu boków nie ma miejsca,
+okienko otwiera się pod panelem albo nad nim.
 Naraz otwarte jest jedno okienko. Zamyka je × albo ponowne kliknięcie
 przycisku kategorii; kliknięcie przycisku w okienku go nie zamyka.
 

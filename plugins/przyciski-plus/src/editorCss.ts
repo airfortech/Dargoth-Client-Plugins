@@ -14,6 +14,12 @@ export const EDITOR_CSS = `
 .pp-layout-row > .pp-layout-select { flex: 1 1 220px; min-width: 0; }
 .pp-layout-row > div:first-child:not(.pp-actions) { flex: 1 1 220px; min-width: 0; }
 .pp-layout-name { width: 100%; box-sizing: border-box; }
+/* Przycisk trybu edycji wł./wył. */
+.pp-edit-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.pp-edit-toggle { display: inline-flex; align-items: center; gap: 8px; }
+.pp-edit-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--popup-text-subtle, #888); flex: none; }
+.pp-edit-toggle[aria-pressed="true"] { border-color: var(--theme-accent, #6da7da); box-shadow: 0 0 0 1px var(--theme-accent, #6da7da); }
+.pp-edit-toggle[aria-pressed="true"] .pp-edit-dot { background: var(--theme-accent, #6da7da); box-shadow: 0 0 6px var(--theme-accent, #6da7da); }
 .pp-all-lbl { font-size: 12px; color: var(--popup-text-subtle, var(--popup-text)); }
 .pp-layout-note { font-size: 12px; line-height: 1.4; color: var(--popup-text-subtle, var(--popup-text)); }
 .pp-line > .pp-actions { flex-wrap: nowrap; }

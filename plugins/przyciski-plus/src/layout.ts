@@ -84,6 +84,8 @@ export function panelStyle(s: PanelSettings, m: PanelMeasure): Record<string, st
     display: "flex",
     "flex-wrap": "wrap",
     gap: `${s.gap}px`,
+    // Odstęp dla miejsca na przełącznik pokaż/ukryj (CSS panelu).
+    "--pp-gap": `${s.gap}px`,
     "flex-direction": vertical ? "column" : "row",
     // Pionowo każda kolumna to osobna linia: stretch wyrównuje przyciski do najszerszego w kolumnie.
     "align-items": vertical ? "stretch" : "flex-start",

@@ -6,6 +6,10 @@ import { newId, sanitizeConfig, type Config } from "./model";
 export const STORAGE_KEY = "konfiguracja";
 /** Układy własne i wybrany układ. */
 export const LAYOUTS_KEY = "uklady";
+/** Czy przyciski są schowane (przełącznik pokaż/ukryj). */
+export const HIDDEN_KEY = "ukryte";
+/** Czy przełącznik pokaż/ukryj jest w panelu (domyślnie tak). */
+export const TOGGLE_KEY = "przelacznik";
 
 export interface Storage {
   get(key: string, def: unknown): unknown;
@@ -28,6 +32,12 @@ export interface Store {
   /** Zmiana wybranego układu; wbudowany zostaje nietknięty: zmiana trafia do jego nowej kopii. */
   update(fn: (c: Config) => Config): void;
   subscribe(cb: () => void): () => void;
+  /** Przyciski schowane (widać tylko przełącznik); wspólne dla wszystkich układów. */
+  readonly hidden: boolean;
+  setHidden(on: boolean): void;
+  /** Przełącznik pokaż/ukryj w panelu; wyłączenie pokazuje schowane przyciski. */
+  readonly showToggle: boolean;
+  setShowToggle(on: boolean): void;
   readonly editMode: boolean;
   /** Włączenie zapamiętuje stan (punkt powrotu dla „Anuluj”), wyłączenie zostawia zmiany. */
   setEditMode(on: boolean): void;
@@ -101,6 +111,15 @@ export function createStore(storage: Storage): Store {
   if (!find(active)) active = CLIENT_LAYOUT_ID;
 
   let editMode = false;
+  let showToggle = storage.get(TOGGLE_KEY, true) !== false;
+  // Bez przełącznika nie da się pokazać przycisków, więc schowane być nie mogą.
+  let hidden = showToggle && storage.get(HIDDEN_KEY, false) === true;
+  const setHiddenRaw = (on: boolean) => {
+    if (hidden === on) return false;
+    hidden = on;
+    storage.set(HIDDEN_KEY, on);
+    return true;
+  };
   // Stan z chwili wejścia w tryb edycji. Zmiany tworzą nowe tablice, więc wystarczą referencje.
   let snapshot: { custom: LayoutDef[]; active: string } | null = null;
   const subs = new Set<() => void>();
@@ -148,7 +167,25 @@ export function createStore(storage: Storage): Store {
     get editMode() {
       return editMode;
     },
+    get hidden() {
+      return hidden;
+    },
+    setHidden(on) {
+      if (setHiddenRaw(on && showToggle)) emit();
+    },
+    get showToggle() {
+      return showToggle;
+    },
+    setShowToggle(on) {
+      if (showToggle === on) return;
+      showToggle = on;
+      storage.set(TOGGLE_KEY, on);
+      if (!on) setHiddenRaw(false);
+      emit();
+    },
     setEditMode(on) {
+      // Tryb edycji pokazuje schowane przyciski.
+      if (on) setHiddenRaw(false);
       if (on && !editMode) snapshot = { custom, active };
       if (!on) snapshot = null;
       editMode = on;
