@@ -355,7 +355,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   api.keys.register({ id: "atlas-domen.toggle", label: "Atlas domen: pokaż / ukryj", onPress: toggle });
 
   return {
-    name: TITLE,
+    // Nazwa i wersja wpisane wprost: katalog odczytuje PluginInfo z kodu i nie rozumie zmiennych.
+    name: "Atlas domen",
     // Wpisane wprost (nie VERSION): katalog odczytuje wersję z PluginInfo.
     version: "1.0.0",
     description: "Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów oraz GPS.",
