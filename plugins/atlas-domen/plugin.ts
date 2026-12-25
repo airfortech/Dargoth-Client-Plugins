@@ -17,7 +17,7 @@ import { BACKUP_KEYS, buildBackup, clearCounts, clearGroups, type Backup, type C
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.14.0";
+const VERSION = "1.0.0";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";
@@ -357,8 +357,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
   return {
     name: TITLE,
     // Wpisane wprost (nie VERSION): katalog odczytuje wersję z PluginInfo.
-    version: "0.14.0",
-    description: "Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów.",
+    version: "1.0.0",
+    description: "Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów oraz GPS.",
   };
 }
 

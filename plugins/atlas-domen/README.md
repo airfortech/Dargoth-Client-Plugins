@@ -1,16 +1,17 @@
 # Atlas domen
 
-Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów. Pokazuje,
-skąd dokąd dopłyniesz albo dojedziesz i ile to trwa, a także w której części
-świata jest Twoja postać.
+Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów. Pokazują,
+dokąd możesz dopłynąć albo dojechać i ile trwa podróż, a niebieska kropka
+pokazuje, w której części świata przebywa twoja postać.
 
 ## Otwieranie
 
-- przycisk **Atlas** (świeci, gdy atlas jest otwarty),
+- przycisk **Atlas**,
 - komenda `/atlas`,
 - własny klawisz: Klawisze → Pluginy → „Atlas domen: pokaż / ukryj”.
 
-Ustawienia: Menu → Wtyczki → **Atlas domen**. Zmiany działają od razu.
+Ustawienia otworzysz przez Menu → Wtyczki → **Atlas domen**. Zmiany działają
+od razu.
 
 ## Ustawienia i wartości domyślne
 
@@ -22,92 +23,104 @@ Ustawienia: Menu → Wtyczki → **Atlas domen**. Zmiany działają od razu.
 | Powiększanie przy przybliżaniu | 40% |
 | Pokazuj na atlasie, gdzie jest postać | włączone |
 | Położenie okna atlasu | względem okna gry, u góry, cała szerokość i 80% wysokości |
-| Kolejność połączeń | według czasu |
-| Statki / Dyliżanse / Nazwy | wszystkie widoczne |
 
-- **Gdzie jest przycisk**: obok linii komend, w stopce, na oknie gry jako
-  widżet (dodajesz go w Menu → Widżety → Dodaj → Atlas domen) albo bez
-  przycisku.
-- **Widok po otwarciu atlasu**: „Wypełnij okno” to mapa na całe okno, bez
-  pustych pasów; brzegi mapy mogą wystawać, więc przesuwasz ją myszą.
-  Gdy atlas wie, gdzie jesteś, mapa staje na Twojej pozycji. „Cała mapa”
-  pokazuje całą mapę, nawet jeśli zostaną puste pasy. Ten widok
-  dostajesz też po przełączeniu mapy.
-- **Wielkość kropek i napisów**: 60–200%.
-- **Powiększanie przy przybliżaniu**: 0% znaczy, że kropki i napisy mają
-  zawsze tę samą wielkość, 100%, że rosną razem z mapą.
+- **Gdzie jest przycisk**: obok linii komend, w stopce, na oknie gry albo
+  nigdzie. Przycisk na oknie gry dodajesz raz: Menu → Widżety → Dodaj →
+  Atlas domen.
+- **Widok po otwarciu atlasu**: przy „Wypełnij okno” mapa zajmuje całe okno,
+  bez pustych pasów, a brzegi, które się nie mieszczą, odsłonisz,
+  przeciągając mapę. Jeśli atlas zna twoją pozycję, ustawia mapę tak, żeby
+  była na środku. Przy „Cała mapa” widać ją w całości, czasem z pustymi
+  pasami. Ten sam widok dostajesz po przełączeniu mapy.
+- **Wielkość kropek i napisów**: od 60 do 200%, gdy mapa nie jest
+  przybliżona.
+- **Powiększanie przy przybliżaniu**: przy 0% kropki i napisy mają zawsze
+  tę samą wielkość, przy 100% rosną razem z mapą.
+- **Pokazuj na atlasie, gdzie jest postać**: włącza i wyłącza niebieską
+  kropkę.
 
 ## Jak korzystać
 
-- **Kliknij miasto**, a zobaczysz trasy wszystkich statków (niebieska
-  przerywana linia) i dyliżansów (rdzawa ciągła linia), które się w nim
-  zatrzymują.
-- **Panel z prawej** pokazuje, dokąd stąd dotrzesz, ile to mniej więcej
-  trwa i przez jakie przystanki. Najechanie na cel podświetla drogę,
-  kliknięcie przenosi do tego miasta, także na drugiej mapie.
+- **Kliknij miasto**, a zobaczysz trasy statków (niebieska linia) i
+  dyliżansów (rdzawa linia), które się w nim zatrzymują.
+- **Panel z prawej** pokazuje, dokąd stąd dotrzesz, ile mniej więcej trwa
+  podróż i przez jakie przystanki prowadzi. Po najechaniu na cel podświetla
+  się droga, a kliknięcie przenosi do tego miasta, także na drugiej mapie.
 - **Kolejność** celów: według czasu, nazwy albo trasy.
-- **Wyszukiwarka** znajduje miasto na obu mapach.
+- **Wyszukiwarka** znajduje miasta na obu mapach.
 - **Przybliżanie**: kółko myszy, dwa palce, podwójne kliknięcie albo
-  przyciski + / − w prawym dolnym rogu mapy. Pod nimi są jeszcze dwa:
-  ramka (mapa wypełnia całe okno i staje na Twojej pozycji, jeśli atlas
-  ją zna) i ⤢ (widać całą mapę). Mapę przesuwasz,
-  przeciągając ją. Esc odznacza miasto.
-- **Filtry** Statki / Dyliżanse / Nazwy chowają część mapy.
+  przyciski w prawym dolnym rogu mapy: + i −, ramka (mapa wypełnia okno),
+  ⤢ (cała mapa) i ◎ (twoja pozycja). Mapę przesuwasz, przeciągając ją,
+  a Esc odznacza wybrane miasto.
+- **Filtry** Statki, Dyliżanse i Nazwy pokazują albo chowają linie i nazwy
+  miast.
 
 ## Gdzie jest postać
 
-Niebieska kropka pokazuje, w której części świata jesteś. Przesuwa się,
-gdy chodzisz, według mapy klienta. Przycisk ◎ przenosi atlas do kropki.
+Niebieska kropka pokazuje, w której części świata jesteś, i przesuwa się
+razem z tobą. Atlas odczytuje twoje położenie z mapy klienta. Przycisk ◎
+przenosi atlas do twojej pozycji.
 
-Kropka staje przy najbliższym mieście. Tam, gdzie miasta nie ma (np.
-Mahakam), pokazuje okolicę dużą przerywaną obwódką. W niektórych miejscach
-nie ma jej wcale: wtedy panel podaje tylko nazwę obszaru.
+Kropka stoi przy najbliższym mieście. Tam, gdzie w pobliżu nie ma miasta
+(np. w Mahakamie), duże przerywane kółko zaznacza okolicę. W niektórych
+miejscach kropki nie ma wcale, a panel podaje tylko nazwę obszaru.
 
-Plugin ma wbudowane położenia dla większości świata. Gdy kropka stoi źle
-albo jej nie ma, możesz to poprawić w trybie edycji (niżej).
+Plugin zna położenie większości obszarów. Jeśli kropka pokazuje złe
+miejsce albo jej brakuje, popraw to w trybie edycji.
 
 ## Tryb edycji
 
-Przycisk **Edycja** w atlasie. Są tu dwie zakładki:
+Przycisk **Edycja** w atlasie otwiera dwie zakładki:
 
-- **Miejsca**: przeciągasz miasto, które stoi w złym miejscu, i ustawiasz,
-  z której strony kropki ma być jego nazwa. Tu też dodajesz **własne
-  miejsca** z nazwą i notatką („+ Dodaj miejsce”). Jeśli nazwa jest taka jak
+- **Miejsca**: przeciągnij miasto, jeśli stoi w złym miejscu, i wybierz,
+  po której stronie kropki ma być nazwa. Przyciskiem „+ Dodaj miejsce”
+  dodasz własne miejsce z nazwą i notatką. Jeśli nazwa jest taka sama jak
   przystanek statku albo dyliżansu, miejsce dostaje jego połączenia.
-- **GPS**: ustawiasz, do jakich miast należy obszar, w którym stoisz, albo
-  zaznaczasz go punktem na mapie. Przycisk **„Jestem tutaj”** stawia punkt
-  kontrolny w Twojej lokacji, np. przy moście albo przełęczy; możesz go
+- **GPS**: wybierz, do których miast należy obszar, w którym stoisz, albo
+  zaznacz go punktem na mapie. Przycisk **„Jestem tutaj”** dodaje punkt
+  kontrolny tam, gdzie stoisz, np. przy moście albo przełęczy. Punkt możesz
   nazwać.
 
-Każdą zmianę możesz cofnąć („Przywróć położenie”, „Przywróć automatyczne”).
+Zmiany cofniesz przyciskami „Przywróć położenie” i „Przywróć automatyczne”.
 
-Na mapie klienta, pod prawym przyciskiem myszy na lokacji → Pluginy, są
-skróty: pokaż na atlasie, przypisz obszar, punkt kontrolny tutaj.
-
-## Aktualizacje danych
-
-Po aktualizacji pluginu z nowymi położeniami miast albo GPS:
-
-- jeśli niczego nie zmieniałeś, dostajesz je bez pytania,
-- jeśli masz własne zmiany, okno pokaże, co jest nowe, i pozwoli wybrać:
-  Twoja wersja czy z aktualizacji. Domyślnie zostaje Twoja.
+Na mapie klienta kliknij lokację prawym przyciskiem myszy i wybierz
+Pluginy. Znajdziesz tam „Atlas: pokaż na atlasie”, „Atlas: przypisz
+obszar” i „Atlas: punkt kontrolny tutaj”.
 
 ## Położenie okna atlasu
 
-W oknie ustawień Atlasu domen, sekcja „Położenie okna atlasu”. Gotowe ustawienia:
-całe okno gry, prawa albo dolna połowa gry, środek przeglądarki, cała
-przeglądarka albo swobodnie. Możesz też ustawić dokładnie miejsce i
-wielkość okna; schemat pokazuje na bieżąco, gdzie będzie.
+Sekcja „Położenie okna atlasu” w ustawieniach. Gotowe ustawienia: całe
+okno gry, prawa albo dolna połowa gry, środek przeglądarki, cała
+przeglądarka. Możesz też ustawić dokładnie miejsce i wielkość okna, a
+schemat od razu pokazuje, gdzie ono będzie. Przy „Swobodnie” przesuwasz
+okno i zmieniasz jego wielkość myszą.
+
+## Zestaw z pluginu
+
+Plugin ma gotowe obszary i punkty kontrolne GPS. Przy pierwszym
+uruchomieniu wczytuje je od razu, a potem możesz je zmieniać i usuwać jak
+własne.
+
+Gdy aktualizacja pluginu przyniesie nowy zestaw, pojawi się okno ze
+zmianami. Zmiany w tym, czego nie ruszałeś, są już zaznaczone. Przy
+wpisach, które masz po swojemu, wybierasz między „Moja wersja” i „Z
+zestawu”, a domyślnie zostaje twoja. Na końcu kliknij „Wczytaj
+zaznaczone” albo „Zostaw wszystko po mojemu”. Po kliknięciu „Później”
+okno wróci przy następnym uruchomieniu; możesz je też otworzyć
+w ustawieniach, w sekcji „Zestaw z pluginu”. Jest tam również przycisk
+„Porównaj z moimi danymi…”.
 
 ## Kopia ustawień
 
-Twoje zmiany w atlasie są zapisane tylko w tej przeglądarce. W oknie
-ustawień Atlasu domen, sekcja „Kopia ustawień”:
+Dane atlasu są zapisane tylko w tej przeglądarce. W sekcji „Kopia
+ustawień” w ustawieniach:
 
 - **Eksportuj do pliku** zapisuje wszystko: obszary i punkty GPS, miasta,
-  własne miejsca i opcje. Na drugim komputerze kliknij **Importuj
-  z pliku**. Import zastępuje dane atlasu w tej przeglądarce,
-  więc plugin najpierw pyta o zgodę,
-- **Moje zmiany w atlasie** usuwają wybrane rodzaje zapisanych danych,
-  np. wszystkie własne miejsca albo punkty kontrolne GPS (także te
-  z zestawu z pluginu). Opcje z okna ustawień zostają bez zmian.
+  własne miejsca i opcje.
+- **Importuj z pliku** wczytuje taki plik, np. na drugim komputerze.
+  Import zastępuje dane atlasu w tej przeglądarce, więc plugin najpierw
+  pyta o zgodę.
+
+W sekcji **Moje zmiany w atlasie** usuniesz wybrane rodzaje danych, np.
+wszystkie własne miejsca albo punkty kontrolne GPS, także te z zestawu.
+Opcje z okna ustawień zostają bez zmian.
