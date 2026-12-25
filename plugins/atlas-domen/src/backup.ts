@@ -1,19 +1,24 @@
 /**
  * Kopia danych pluginu: wszystko, co plugin trzyma w pamięci przeglądarki,
- * w jednym pliku JSON. Wartości nie są tu sprawdzane w szczegółach: każdy
- * odbiorca (ustawienia, GPS, widok) i tak przepuszcza je przez swój sanitize.
+ * w jednym pliku JSON. Nagłówek i nazwa pliku są wspólne dla pluginów
+ * (my-plugins/shared/settingsBackup.ts). Wartości nie są tu sprawdzane w
+ * szczegółach: każdy odbiorca (ustawienia, GPS, widok) i tak przepuszcza je
+ * przez swój sanitize.
+ *
+ * Wczytuje też starsze pliki we własnym formacie atlasu (`atlas-domen-kopia`).
  */
+import { buildEnvelope, exportFileName, parseEnvelope } from "../../../shared/settingsBackup";
 
-export const BACKUP_FORMAT = "atlas-domen-kopia";
-export const BACKUP_VERSION = 1;
+export const PLUGIN_ID = "atlas-domen";
+/** Dawny format kopii (do wersji 0.13), nadal wczytywany. */
+export const LEGACY_FORMAT = "atlas-domen-kopia";
+const LEGACY_VERSION = 1;
 
 /** Klucze w api.storage.global, które trafiają do kopii. */
 export const BACKUP_KEYS = ["ustawienia", "kalibracja", "obszary", "polozenia", "napisy", "wlasne", "mapa", "filtry", "sortowanie"] as const;
 export type BackupKey = (typeof BACKUP_KEYS)[number];
 
 export interface Backup {
-  format: typeof BACKUP_FORMAT;
-  version: number;
   /** Wersja pluginu, który zrobił kopię. */
   plugin: string;
   /** Kiedy (ISO). */
@@ -35,17 +40,20 @@ export interface BackupSummary {
 /** Największy plik kopii, jaki przyjmujemy. */
 export const MAX_BACKUP_BYTES = 5_000_000;
 
-export function makeBackup(get: (key: BackupKey) => unknown, plugin: string, now: Date): Backup {
+/** Znane klucze z pamięci (albo z pliku); obce i puste pomija. */
+export function pickData(get: (key: BackupKey) => unknown): Backup["data"] {
   const data: Backup["data"] = {};
   for (const k of BACKUP_KEYS) {
     const v = get(k);
     if (v !== undefined) data[k] = v;
   }
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, plugin, created: now.toISOString(), data };
+  return data;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-export const backupFileName = (now: Date) => `atlas-domen-kopia-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+/** Plik kopii: nazwa i treść we wspólnym formacie. */
+export function buildBackup(get: (key: BackupKey) => unknown, pluginVersion: string, now: Date): { name: string; text: string } {
+  return { name: exportFileName(PLUGIN_ID, now), text: buildEnvelope(PLUGIN_ID, pluginVersion, pickData(get), now) };
+}
 
 const count = (v: unknown) => (Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : 0);
 
@@ -64,32 +72,32 @@ export function summarize(b: Backup): BackupSummary {
 
 export type ParseResult = { ok: true; backup: Backup; summary: BackupSummary } | { ok: false; error: string };
 
-/** Czyta plik kopii; obce klucze pomija. */
+const done = (plugin: string, created: string, src: Record<string, unknown>): ParseResult => {
+  const data = pickData((k) => src[k]);
+  if (!Object.keys(data).length) return { ok: false, error: "W pliku nie ma danych atlasu." };
+  const backup: Backup = { plugin, created, data };
+  return { ok: true, backup, summary: summarize(backup) };
+};
+
+/** Czyta plik kopii (wspólny format albo dawny format atlasu); obce klucze pomija. */
 export function parseBackup(text: string): ParseResult {
   if (text.length > MAX_BACKUP_BYTES) return { ok: false, error: "Plik jest za duży jak na kopię atlasu." };
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return { ok: false, error: "To nie jest plik JSON." };
+    return { ok: false, error: "To nie jest poprawny plik JSON." };
   }
-  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
-  if (!o || o.format !== BACKUP_FORMAT) return { ok: false, error: "To nie jest kopia Atlasu domen." };
-  if (typeof o.version !== "number" || o.version > BACKUP_VERSION)
-    return { ok: false, error: "Kopia jest z nowszej wersji pluginu. Zaktualizuj plugin i spróbuj jeszcze raz." };
-  const src = o.data && typeof o.data === "object" ? (o.data as Record<string, unknown>) : null;
-  if (!src) return { ok: false, error: "Kopia nie ma danych." };
-  const data: Backup["data"] = {};
-  for (const k of BACKUP_KEYS) if (src[k] !== undefined) data[k] = src[k];
-  if (!Object.keys(data).length) return { ok: false, error: "Kopia nie ma danych." };
-  const backup: Backup = {
-    format: BACKUP_FORMAT,
-    version: o.version,
-    plugin: typeof o.plugin === "string" ? o.plugin : "?",
-    created: typeof o.created === "string" ? o.created : "",
-    data,
-  };
-  return { ok: true, backup, summary: summarize(backup) };
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  if (o.format === LEGACY_FORMAT) {
+    if (typeof o.version !== "number" || o.version > LEGACY_VERSION)
+      return { ok: false, error: "Plik pochodzi z nowszej wersji pluginu. Zaktualizuj plugin i spróbuj ponownie." };
+    const src = o.data && typeof o.data === "object" ? (o.data as Record<string, unknown>) : {};
+    return done(typeof o.plugin === "string" ? o.plugin : "?", typeof o.created === "string" ? o.created : "", src);
+  }
+  const env = parseEnvelope(text, PLUGIN_ID, "Atlas domen");
+  if (!env.ok) return env;
+  return done(env.pluginVersion, env.exportedAt, env.data as Record<string, unknown>);
 }
 
 /** Zmiany gracza, które można usunąć osobno (opcje ma „Przywróć domyślne”). */

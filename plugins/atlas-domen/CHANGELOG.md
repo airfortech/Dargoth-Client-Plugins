@@ -20,4 +20,7 @@ Pierwsze wydanie.
 - Położenie okna atlasu względem okna gry albo przeglądarki, z podglądem.
 - Przycisk Atlas obok linii komend, w stopce albo jako widżet, komenda
   `/atlas` i klawisz do ustawienia.
-- Kopia danych do pliku i wczytywanie jej w innej przeglądarce.
+- Przyciski na mapie: przybliż, oddal, wypełnij okno (mapa bez pustych pasów),
+  cała mapa i pokaż, gdzie jestem. W opcjach wybierasz widok po otwarciu
+  atlasu; domyślnie mapa wypełnia okno i staje na Twojej pozycji.
+- Eksport wszystkich danych atlasu do pliku i import w innej przeglądarce.

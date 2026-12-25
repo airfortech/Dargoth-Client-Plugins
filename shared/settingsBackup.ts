@@ -1,6 +1,6 @@
 /**
  * Kopia ustawień pluginu do pliku (eksport i import między przeglądarkami),
- * wspólny format wszystkich pluginów. Używają tego: forge-plus, przyciski-plus.
+ * wspólny format wszystkich pluginów. Używają tego: atlas-domen, forge-plus, przyciski-plus.
  *
  * ```json
  * {

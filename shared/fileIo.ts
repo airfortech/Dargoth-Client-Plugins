@@ -1,6 +1,6 @@
 /**
  * Zapis i odczyt pliku tekstowego przez `document` (PluginApi nie ma dostępu do
- * plików). Używają tego: forge-plus, przyciski-plus.
+ * plików). Używają tego: atlas-domen, forge-plus, przyciski-plus.
  */
 
 export function downloadText(doc: Document, name: string, text: string): void {

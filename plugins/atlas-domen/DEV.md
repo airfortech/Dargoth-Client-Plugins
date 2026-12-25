@@ -60,12 +60,22 @@ z „Pokaż JSON”.
 
 ## Nowy zestaw z pluginu
 
-Nowy zestaw robi się z kopii danych: Opcje → „Zapisz kopię do pliku”, potem
-w katalogu pluginu:
+Nowy zestaw robi się z eksportu: Opcje → „Kopia ustawień” → „Eksportuj do pliku”,
+potem w katalogu pluginu:
 
 ```bash
-yarn zestaw ~/Pobrane/atlas-domen-kopia-RRRR-MM-DD.json
+yarn zestaw ~/Pobrane/atlas-domen-ustawienia-RRRR-MM-DD_GG-MM-SS.json
 ```
+
+Skrypt przyjmuje też pliki w dawnym formacie kopii (`atlas-domen-kopia`).
+
+## Kopia ustawień
+
+Eksport i import: `src/backup.ts` na wspólnym nagłówku i plikach
+z `my-plugins/shared/` (`settingsBackup.ts`, `fileIo.ts`). W `data` są wszystkie
+klucze z `BACKUP_KEYS` (nie tylko opcje). Import zastępuje dane: klucz
+nieobecny w pliku jest usuwany. Pliki w dawnym formacie (`atlas-domen-kopia`,
+do 0.13.0) nadal się wczytują.
 
 Skrypt zapisuje `src/data/zestaw.json` (bez ustawień, filtrów i widoku mapy).
 Przy wydaniu nowej wersji podbij wersję pluginu jak zwykle.

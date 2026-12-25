@@ -10,11 +10,11 @@ import {
   type Transport,
   type TransportKind,
 } from "./connections";
-import { arcPath, centerOn, clampView, fitScale, toMap, zoomAt, type Box, type View } from "./geometry";
+import { arcPath, centerOn, clampView, coverScale, fitScale, toMap, zoomAt, type Box, type View } from "./geometry";
 import type { AnchorPlace, AreaAssign, Fix, FixQuality, UserAnchor } from "./gps";
 import { CONTROL_DEFAULT } from "./gps";
 import { customToDef, isCustomId, MAX_NAME, MAX_NOTE, newCustomId, sanitizeCustom, type CustomPlace } from "./custom";
-import { DEFAULTS as DEFAULT_SETTINGS, pinScale, type Settings } from "./settings";
+import { DEFAULTS as DEFAULT_SETTINGS, PIN_REF_SCALE, pinScale, type Settings } from "./settings";
 import { autoPlace, isLabelPos, labelGeom, sanitizeLabels, type LabelOverrides, type LabelPos } from "./labels";
 import {
   applyOverrides,
@@ -121,7 +121,7 @@ export interface AnchorInfo extends UserAnchor {
   steps: number | null;
 }
 
-export type Display = Pick<Settings, "size" | "growth">;
+export type Display = Pick<Settings, "size" | "growth"> & Partial<Pick<Settings, "startView">>;
 
 export interface AtlasView {
   root: HTMLElement;
@@ -283,6 +283,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
         <div class="ad-zoom">
           <button type="button" data-zoom="in" title="Przybliż (+)">+</button>
           <button type="button" data-zoom="out" title="Oddal (−)">−</button>
+          <button type="button" data-zoom="fill" title="Wypełnij okno"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg></button>
           <button type="button" data-zoom="fit" title="Cała mapa">⤢</button>
           ${opts.gps ? '<button type="button" data-zoom="me" class="ad-locate" title="Pokaż, gdzie jestem" disabled>◎</button>' : ""}
         </div>
@@ -312,7 +313,8 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   };
   let display: Display = opts.display ?? { size: DEFAULT_SETTINGS.size, growth: DEFAULT_SETTINGS.growth };
   /** Wielkość kropek i napisów na ekranie (1 = domyślna). */
-  const pinSize = () => pinScale(display, stageBox.w > 0 ? view.scale / fitScale(stageBox, MAP_BOX) : 1);
+  // Zależy tylko od skali mapy, nie od wielkości okna.
+  const pinSize = () => pinScale(display, stageBox.w > 0 ? view.scale / PIN_REF_SCALE : 1);
   /** Skala grupy kropki w układzie mapy: znosi powiększenie mapy i nakłada pinSize. */
   const pinK = () => pinSize() / view.scale;
   const applyView = () => {
@@ -325,11 +327,24 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     for (const pin of gAnchors.querySelectorAll<SVGGElement>(".ad-apin")) pin.setAttribute("transform", `scale(${k})`);
     scheduleLayout();
   };
-  const fit = () => {
+  /** Widok ustawiony przyciskiem „Cała mapa” albo „Wypełnij okno”: po zmianie wielkości okna liczy się od nowa,
+   *  dopóki gracz nie przybliży ani nie przesunie mapy (wtedy `view` jest już innym obiektem). */
+  let modeView: { mode: "whole" | "fill"; view: View } | null = null;
+  const setMode = (mode: "whole" | "fill") => {
     measure();
-    view = clampView({ scale: 0, tx: 0, ty: 0 }, stageBox, MAP_BOX);
+    // Przy wypełnianiu środek na kropce GPS, jeśli postać jest na tej mapie; inaczej środek mapy.
+    const fix = mode === "fill" ? gpsState().fix : null;
+    const center = fix && fix.map === state.map ? fix : { x: MAP_W / 2, y: MAP_H / 2 };
+    view =
+      mode === "whole"
+        ? clampView({ scale: 0, tx: 0, ty: 0 }, stageBox, MAP_BOX)
+        : centerOn(center, coverScale(stageBox, MAP_BOX), stageBox, MAP_BOX);
+    modeView = { mode, view };
     applyView();
   };
+  const fit = () => setMode("whole");
+  /** Widok z ustawień (po otwarciu i po zmianie mapy). */
+  const home = () => setMode(display.startView === "whole" ? "whole" : "fill");
   const zoomBy = (factor: number, px = stageBox.w / 2, py = stageBox.h / 2) => {
     view = zoomAt(view, px, py, factor, stageBox, MAP_BOX);
     applyView();
@@ -338,6 +353,11 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   let resizeObserver: ResizeObserver | undefined;
   if (typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver(() => {
+      if (modeView && modeView.view === view) {
+        measure();
+        if (stageBox.w > 0) setMode(modeView.mode);
+        return;
+      }
       const oldFit = fitScale(stageBox, MAP_BOX);
       const zoom = stageBox.w > 0 ? view.scale / oldFit : 1;
       const center = stageBox.w > 0 ? toMap(view, stageBox.w / 2, stageBox.h / 2) : { x: MAP_W / 2, y: MAP_H / 2 };
@@ -1034,7 +1054,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     store.set(KEY_MAP, m);
     img.src = opts.images[m];
     renderCities();
-    fit();
+    home();
     drawMe();
     drawAnchors();
   };
@@ -1240,6 +1260,7 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
     if (z) {
       if (z.dataset.zoom === "me") showMe();
       else if (z.dataset.zoom === "fit") fit();
+      else if (z.dataset.zoom === "fill") setMode("fill");
       else zoomBy(z.dataset.zoom === "in" ? 1.6 : 1 / 1.6);
       return;
     }
@@ -1659,16 +1680,25 @@ export function createAtlasView(opts: AtlasOptions): AtlasView {
   render();
   drawMe();
   // Pierwszy pomiar po wstawieniu do okna.
-  requestAnimationFrame(() => fit());
+  requestAnimationFrame(() => home());
 
   return {
     root,
     setDisplay(next) {
+      const viewChanged = next.startView !== display.startView;
       display = { ...next };
+      // Nowy widok po otwarciu widać od razu; przy zamkniętym oknie: po jego otwarciu (ResizeObserver).
+      if (viewChanged) {
+        measure();
+        if (stageBox.w > 0) home();
+        else modeView = { mode: display.startView === "whole" ? "whole" : "fill", view };
+      }
       applyView();
       layoutLabels();
     },
     updateGps() {
+      // Wypełnione okno, którego gracz nie ruszał: mapa idzie za kropką (także gdy pozycja przyszła po otwarciu).
+      if (modeView?.mode === "fill" && modeView.view === view && stageBox.w > 0) setMode("fill");
       drawMe();
       drawAnchors();
       opts.gps?.highlight(gpsEditing());

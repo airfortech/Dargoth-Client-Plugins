@@ -9,11 +9,14 @@ describe("ustawienia", () => {
   });
 
   it("pilnuje granic i zaokrągla", () => {
-    expect(sanitize({ button: "widget", size: 500, growth: -3 })).toEqual({ button: "widget", size: 200, growth: 0, gps: true, window: POS_DEFAULTS });
+    expect(sanitize({ button: "widget", size: 500, growth: -3 })).toEqual({ button: "widget", size: 200, growth: 0, startView: "fill", gps: true, window: POS_DEFAULTS });
     expect(sanitize({ window: { mode: "game", anchor: 6, w: 50 } }).window).toMatchObject({ mode: "game", anchor: 6, w: 50 });
     expect(sanitize({ size: 123.4 }).size).toBe(123);
     expect(sanitize({ gps: false }).gps).toBe(false);
     expect(sanitize({ gps: "nie" }).gps).toBe(true);
+    expect(DEFAULTS.startView).toBe("fill");
+    expect(sanitize({ startView: "whole" }).startView).toBe("whole");
+    expect(sanitize({ startView: "pelny" }).startView).toBe("fill");
   });
 
   it("wielkość kropek: bez powiększania stała, przy 100% rośnie razem z mapą", () => {

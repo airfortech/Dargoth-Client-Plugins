@@ -26,16 +26,17 @@ export interface WindowPos {
   hUnit: SizeUnit;
 }
 
+/** Domyślnie: względem okna gry, u góry, na całą szerokość i 80% wysokości. */
 export const POS_DEFAULTS: WindowPos = {
-  mode: "free",
-  anchor: 5,
+  mode: "game",
+  anchor: 8,
   offX: 0,
   offXUnit: "px",
   offY: 0,
   offYUnit: "px",
-  w: 90,
+  w: 100,
   wUnit: "%",
-  h: 90,
+  h: 80,
   hUnit: "%",
 };
 

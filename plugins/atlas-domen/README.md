@@ -17,16 +17,22 @@ Ustawienia: Menu → Wtyczki → **Atlas domen**. Zmiany działają od razu.
 | Ustawienie | Domyślnie |
 |---|---|
 | Gdzie jest przycisk | obok linii komend |
+| Widok po otwarciu atlasu | wypełnij okno |
 | Wielkość kropek i napisów | 100% |
 | Powiększanie przy przybliżaniu | 40% |
 | Pokazuj na atlasie, gdzie jest postać | włączone |
-| Położenie okna atlasu | swobodnie (przesuwasz sam) |
+| Położenie okna atlasu | względem okna gry, u góry, cała szerokość i 80% wysokości |
 | Kolejność połączeń | według czasu |
 | Statki / Dyliżanse / Nazwy | wszystkie widoczne |
 
 - **Gdzie jest przycisk**: obok linii komend, w stopce, na oknie gry jako
   widżet (dodajesz go w Menu → Widżety → Dodaj → Atlas domen) albo bez
   przycisku.
+- **Widok po otwarciu atlasu**: „Wypełnij okno” to mapa na całe okno, bez
+  pustych pasów; brzegi mapy mogą wystawać, więc przesuwasz ją myszą.
+  Gdy atlas wie, gdzie jesteś, mapa staje na Twojej pozycji. „Cała mapa”
+  pokazuje całą mapę, nawet jeśli zostaną puste pasy. Ten widok
+  dostajesz też po przełączeniu mapy.
 - **Wielkość kropek i napisów**: 60–200%.
 - **Powiększanie przy przybliżaniu**: 0% znaczy, że kropki i napisy mają
   zawsze tę samą wielkość, 100%, że rosną razem z mapą.
@@ -42,7 +48,10 @@ Ustawienia: Menu → Wtyczki → **Atlas domen**. Zmiany działają od razu.
 - **Kolejność** celów: według czasu, nazwy albo trasy.
 - **Wyszukiwarka** znajduje miasto na obu mapach.
 - **Przybliżanie**: kółko myszy, dwa palce, podwójne kliknięcie albo
-  przyciski + / −. Mapę przesuwasz, przeciągając ją. Esc odznacza miasto.
+  przyciski + / − w prawym dolnym rogu mapy. Pod nimi są jeszcze dwa:
+  ramka (mapa wypełnia całe okno i staje na Twojej pozycji, jeśli atlas
+  ją zna) i ⤢ (widać całą mapę). Mapę przesuwasz,
+  przeciągając ją. Esc odznacza miasto.
 - **Filtry** Statki / Dyliżanse / Nazwy chowają część mapy.
 
 ## Gdzie jest postać
@@ -90,12 +99,15 @@ całe okno gry, prawa albo dolna połowa gry, środek przeglądarki, cała
 przeglądarka albo swobodnie. Możesz też ustawić dokładnie miejsce i
 wielkość okna; schemat pokazuje na bieżąco, gdzie będzie.
 
-## Kopia danych
+## Kopia ustawień
 
 Twoje zmiany w atlasie są zapisane tylko w tej przeglądarce. W oknie
-ustawień Atlasu domen, sekcja „Kopia danych”:
+ustawień Atlasu domen, sekcja „Kopia ustawień”:
 
-- **Zapisz kopię do pliku**, a na drugim komputerze **Wczytaj kopię
-  z pliku**,
-- **Moje zmiany w atlasie** usuwają wybrane rodzaje zmian, np. wszystkie
-  własne miejsca.
+- **Eksportuj do pliku** zapisuje wszystko: obszary i punkty GPS, miasta,
+  własne miejsca i opcje. Na drugim komputerze kliknij **Importuj
+  z pliku**. Import zastępuje dane atlasu w tej przeglądarce,
+  więc plugin najpierw pyta o zgodę,
+- **Moje zmiany w atlasie** usuwają wybrane rodzaje zapisanych danych,
+  np. wszystkie własne miejsca albo punkty kontrolne GPS (także te
+  z zestawu z pluginu). Opcje z okna ustawień zostają bez zmian.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcPath, clampView, fitScale, MAX_ZOOM, toMap, zoomAt } from "../src/geometry";
+import { arcPath, centerOn, clampView, coverScale, fitScale, MAX_ZOOM, toMap, zoomAt } from "../src/geometry";
 import { applyOverrides, fold, sanitizeOverrides } from "../src/places";
 
 const MAP = { w: 1920, h: 1165 };
@@ -26,6 +26,25 @@ describe("widok mapy", () => {
     expect(v.scale).toBe(0.5);
     expect(v.tx).toBe(0);
     expect(v.ty).toBeCloseTo((800 - 1165 * 0.5) / 2);
+  });
+
+  it("wypełnienie: mapa zajmuje całe okno, bez pasów", () => {
+    // okno wyższe niż mapa: przy dopasowaniu są pasy u góry i u dołu
+    const s = coverScale(STAGE, MAP);
+    expect(s).toBeCloseTo(800 / 1165);
+    const v = centerOn({ x: 960, y: 582.5 }, s, STAGE, MAP);
+    expect(v.ty).toBeCloseTo(0);
+    expect(MAP.w * v.scale).toBeGreaterThan(STAGE.w);
+    expect(v.tx).toBeLessThan(0);
+    expect(v.tx + MAP.w * v.scale).toBeCloseTo(STAGE.w - v.tx);
+    // okno szersze niż mapa: pasy byłyby po bokach
+    const wide = { w: 1600, h: 400 };
+    const vw = centerOn({ x: 960, y: 582.5 }, coverScale(wide, MAP), wide, MAP);
+    expect(vw.tx).toBeCloseTo(0);
+    expect(MAP.w * vw.scale).toBeCloseTo(1600);
+    expect(MAP.h * vw.scale).toBeGreaterThan(400);
+    // okno o kształcie mapy: to samo co dopasowanie
+    expect(coverScale({ w: 960, h: 582.5 }, MAP)).toBeCloseTo(fitScale({ w: 960, h: 582.5 }, MAP));
   });
 
   it("przybliżenie trzyma punkt pod kursorem", () => {

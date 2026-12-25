@@ -5,22 +5,32 @@
 
 import { POS_DEFAULTS, sanitizePos, type WindowPos } from "./windowPos";
 
+/** Widok mapy po otwarciu atlasu i po zmianie mapy. */
+export type StartView = "fill" | "whole";
+
 /** Gdzie jest przycisk otwierający atlas. */
 export type ButtonPlace = "commandBar" | "footer" | "widget" | "none";
 
 export interface Settings {
   button: ButtonPlace;
-  /** Wielkość kropek i napisów miast w % (przy całej mapie w oknie). */
+  /** Wielkość kropek i napisów miast w % (mapa bez przybliżenia). */
   size: number;
   /** Jak mocno kropki i napisy rosną przy przybliżaniu, w % (0 = wcale, 100 = razem z mapą). */
   growth: number;
+  /** Widok po otwarciu: mapa wypełnia okno albo cała mapa jest widoczna. */
+  startView: StartView;
   /** Kropka „tu jesteś” na atlasie, liczona z lokacji na mapie klienta. */
   gps: boolean;
   /** Położenie i wielkość okna atlasu. */
   window: WindowPos;
 }
 
-export const DEFAULTS: Settings = { button: "commandBar", size: 100, growth: 40, gps: true, window: POS_DEFAULTS };
+export const DEFAULTS: Settings = { button: "commandBar", size: 100, growth: 40, startView: "fill", gps: true, window: POS_DEFAULTS };
+
+export const START_VIEWS: { value: StartView; label: string; hint: string }[] = [
+  { value: "fill", label: "Wypełnij okno", hint: "Mapa zajmuje całe okno, bez pustych pasów. Brzegi mapy mogą wystawać poza okno; przesuniesz je myszą." },
+  { value: "whole", label: "Cała mapa", hint: "Widać całą mapę. Gdy okno ma inny kształt niż mapa, zostają puste pasy u góry i u dołu albo po bokach." },
+];
 
 export const BUTTON_PLACES: { value: ButtonPlace; label: string; hint: string }[] = [
   { value: "commandBar", label: "Obok linii komend", hint: "Przycisk przy polu do wpisywania komend, jak przyciski z Ustawienia → Stopka." },
@@ -46,7 +56,7 @@ export const NUMBER_FIELDS: NumberField[] = [
   {
     key: "size",
     label: "Wielkość kropek i napisów (%)",
-    hint: "Wielkość przy całej mapie widocznej w oknie. 100 to wielkość domyślna.",
+    hint: "Wielkość, gdy mapa nie jest przybliżona. 100 to wielkość domyślna.",
     min: 60,
     max: 200,
     step: 10,
@@ -69,14 +79,22 @@ export function sanitize(raw: unknown): Settings {
   const out: Settings = { ...DEFAULTS };
   if (BUTTON_PLACES.some((p) => p.value === input.button)) out.button = input.button as ButtonPlace;
   for (const f of NUMBER_FIELDS) out[f.key] = clampNum(input[f.key], f, DEFAULTS[f.key]);
+  if (START_VIEWS.some((v) => v.value === input.startView)) out.startView = input.startView as StartView;
   if (typeof input.gps === "boolean") out.gps = input.gps;
   out.window = sanitizePos(input.window);
   return out;
 }
 
 /**
- * Mnożnik wielkości kropek i napisów na ekranie: `size` przy całej mapie,
- * a przy przybliżeniu `zoom` razy (względem całej mapy) rośnie jak zoom^(growth/100).
+ * Skala mapy (piksel ekranu na piksel grafiki), od której liczy się przybliżenie
+ * kropek i napisów: mapa szeroka na 960 px. Stała, a nie liczona z okna, żeby
+ * zmiana wielkości okna przy tej samej wielkości mapy nie zmieniała napisów.
+ */
+export const PIN_REF_SCALE = 0.5;
+
+/**
+ * Mnożnik wielkości kropek i napisów na ekranie: `size` do skali PIN_REF_SCALE,
+ * a przy przybliżeniu `zoom` razy (względem PIN_REF_SCALE) rośnie jak zoom^(growth/100).
  */
 export function pinScale(settings: Pick<Settings, "size" | "growth">, zoom: number): number {
   return (settings.size / 100) * Math.pow(Math.max(1, zoom), settings.growth / 100);

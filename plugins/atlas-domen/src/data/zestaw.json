@@ -1,8 +1,29 @@
 {
- "plugin": "0.13.0",
- "created": "2026-12-23T22:04:34.539Z",
+ "plugin": "0.14.0",
+ "created": "2026-12-25T01:52:04+01:00",
  "data": {
-  "obszary": {},
+  "obszary": {
+   "Polnocna Tilea": {
+    "kind": "places",
+    "places": [
+     "urbimo",
+     "varieno",
+     "toscania",
+     "viadaza",
+     "salignac",
+     "scorcio",
+     "ebino",
+     "campogrotta"
+    ]
+   },
+   "Campogrotta": {
+    "kind": "places",
+    "places": [
+     "campogrotta",
+     "alimento"
+    ]
+   }
+  },
   "kalibracja": [
    {
     "area": "Polnocna Tilea",

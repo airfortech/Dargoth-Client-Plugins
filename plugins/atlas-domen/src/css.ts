@@ -80,6 +80,7 @@ export const ATLAS_CSS = `
   border: 1px solid var(--ad-line); border-radius: 4px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
 .ad-zoom button { all: unset; cursor: pointer; width: 32px; height: 30px; display: grid; place-items: center;
   font: 18px/1 var(--ad-body-font); color: var(--popup-text); background: color-mix(in srgb, var(--popup-section-bg) 92%, transparent); }
+.ad-zoom button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ad-zoom button + button { border-top: 1px solid var(--ad-line-soft); }
 .ad-zoom button:hover { color: var(--popup-accent); background: color-mix(in srgb, var(--popup-accent) 16%, var(--popup-section-bg)); }
 
@@ -366,12 +367,7 @@ export const ATLAS_CSS = `
 .ad-pos-num { display: flex; gap: 6px; }
 .ad-pos-num > input.popup-input { flex: 1 1 auto; min-width: 0; width: auto; }
 .ad-pos-num > select.popup-input { flex: 0 0 64px; width: 64px; min-width: 0; }
-/* okno ustawień: kopia danych */
-.ad-file-btn { position: relative; display: inline-flex; align-items: center; cursor: pointer; padding: 6px 12px; border-radius: 4px;
-  border: 1px solid color-mix(in srgb, var(--popup-accent) 40%, transparent); font-size: 13px; color: var(--popup-text); }
-.ad-file-btn:hover { background: color-mix(in srgb, var(--popup-accent) 14%, transparent); border-color: var(--popup-accent); }
-.ad-file-btn:focus-within { outline: 1px solid var(--popup-accent); outline-offset: 1px; }
-.ad-file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+/* okno ustawień: kopia ustawień */
 .ad-restore { display: grid; gap: 6px; padding: 8px 10px; border-radius: 4px; font-size: 13px; line-height: 1.4; color: var(--popup-text);
   border: 1px solid color-mix(in srgb, var(--popup-accent) 45%, transparent); background: color-mix(in srgb, var(--popup-accent) 8%, transparent); }
 .ad-restore-warn { color: #d98466; }

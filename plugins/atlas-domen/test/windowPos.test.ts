@@ -60,8 +60,12 @@ describe("położenie okna atlasu", () => {
     expect(offsetLabels(5).y).toContain("Przesunięcie w dół");
   });
 
+  it("domyślnie: względem okna gry, u góry, 100% × 80%", () => {
+    expect(POS_DEFAULTS).toMatchObject({ mode: "game", anchor: 8, w: 100, wUnit: "%", h: 80, hUnit: "%", offX: 0, offY: 0 });
+  });
+
   it("tryb swobodny nie dokłada stylu; bez okna gry liczy od strony", () => {
-    expect(placerCss(targetRect(POS_DEFAULTS, { view, game }))).toBe("");
+    expect(placerCss(targetRect({ ...POS_DEFAULTS, mode: "free" }, { view, game }))).toBe("");
     expect(targetRect(pos({ w: 100, h: 100 }), { view, game: null })).toEqual({ left: 0, top: 0, ...view });
     const css = placerCss({ left: 1, top: 2, width: 300, height: 400 });
     expect(css).toContain(".floating-panel.floating-panel:has(.ad-root) { left: 1px !important; top: 2px !important; width: 300px !important; height: 400px !important;");
@@ -69,7 +73,7 @@ describe("położenie okna atlasu", () => {
   });
 
   it("placer: styl w <head>, zmiana ustawień od razu, dispose sprząta", () => {
-    let p: WindowPos = POS_DEFAULTS;
+    let p: WindowPos = { ...POS_DEFAULTS, mode: "free" };
     const placer = createWindowPlacer(document, () => p);
     const style = () => document.getElementById(PLACER_STYLE_ID);
     expect(style()?.textContent).toBe("");

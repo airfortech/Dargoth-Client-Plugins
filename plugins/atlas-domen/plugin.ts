@@ -13,11 +13,11 @@ import PACK_RAW from "./src/data/zestaw.json";
 import { applyPack, entries, hasData, KEY_PACK, PACK_KEYS, packChanges, packId, readPack, readState, type PackChange, type PackData } from "./src/pack";
 import { createPackContent, type PackReview } from "./src/packWindow";
 import { sanitizeCustom } from "./src/custom";
-import { backupFileName, BACKUP_KEYS, clearCounts, clearGroups, makeBackup, type Backup, type ClearId } from "./src/backup";
+import { BACKUP_KEYS, buildBackup, clearCounts, clearGroups, type Backup, type ClearId } from "./src/backup";
 
 export const stableId = "atlas-domen";
 
-const VERSION = "0.13.0";
+const VERSION = "0.14.0";
 const TITLE = "Atlas domen";
 const STYLE_ID = "atlas-domen-style";
 const KEY_SETTINGS = "ustawienia";
@@ -288,16 +288,12 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
           placer.update();
         },
         measure: () => measure(document),
-        backup: () => {
-          const now = new Date();
-          const b = makeBackup((k) => api.storage.global.get<unknown>(k, undefined), VERSION, now);
-          return { name: backupFileName(now), text: JSON.stringify(b, null, 1) };
-        },
+        backup: () => buildBackup((k) => api.storage.global.get<unknown>(k, undefined), VERSION, new Date()),
         restore: (b: Backup) => {
+          // Import zastępuje dane: klucz nieobecny w pliku wraca do domyślnego.
           for (const k of BACKUP_KEYS) {
             if (b.data[k] !== undefined) api.storage.global.set(k, b.data[k]);
-            // Kopia sprzed przypisań obszarów: obszary wracają do domyślnych.
-            else if (k === "obszary") api.storage.global.set(k, {});
+            else api.storage.global.remove(k);
           }
           // Ustawienia od razu, potem kalibracje i atlas zbudowany od nowa z pamięci.
           settings = sanitize(api.storage.global.get(KEY_SETTINGS, {}));
@@ -360,7 +356,8 @@ export async function init(api: PluginApi): Promise<PluginInfo> {
 
   return {
     name: TITLE,
-    version: VERSION,
+    // Wpisane wprost (nie VERSION): katalog odczytuje wersję z PluginInfo.
+    version: "0.14.0",
     description: "Mapy Ishtar i Starego Świata z połączeniami statków i dyliżansów.",
   };
 }

@@ -1,7 +1,8 @@
 import type { PluginApi } from "@arkadia/plugin-types";
-import { BUTTON_PLACES, DEFAULTS, NUMBER_FIELDS, sanitize, type NumberField, type Settings } from "./settings";
+import { BUTTON_PLACES, DEFAULTS, NUMBER_FIELDS, START_VIEWS, sanitize, type NumberField, type Settings } from "./settings";
 import type { Measure } from "./windowPlacer";
 import { CLEAR_GROUPS, parseBackup, type Backup, type BackupSummary, type ClearId } from "./backup";
+import { downloadText, pickTextFile } from "../../../shared/fileIo";
 import { targetRect } from "./windowPlacer";
 import {
   ANCHOR_NAMES,
@@ -264,39 +265,31 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
 
   /** Zapis kopii do pliku i wczytanie jej (z potwierdzeniem, bo zastępuje dane). */
   function BackupSection({ onRestored }: { onRestored: (s: Settings) => void }) {
-    const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary; file: string } | null>(null);
+    const [pending, setPending] = useState<{ backup: Backup; summary: BackupSummary } | null>(null);
     const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
     const save = () => {
       const { name, text } = store.backup();
       const parsed = parseBackup(text);
-      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadText(document, name, text);
       setMsg({ kind: "ok", text: `Zapisano ${name}${parsed.ok ? `: ${describe(parsed.summary)}` : ""}.` });
     };
-    const pick = async (e: { target: { files: FileList | null; value: string } }) => {
-      const f = e.target.files?.[0];
-      e.target.value = "";
-      if (!f) return;
-      const r = parseBackup(await f.text());
+    const pick = async () => {
+      const text = await pickTextFile(document);
+      if (text === null) return;
+      const r = parseBackup(text);
       if (!r.ok) {
         setPending(null);
         setMsg({ kind: "error", text: r.error });
         return;
       }
       setMsg(null);
-      setPending({ backup: r.backup, summary: r.summary, file: f.name });
+      setPending({ backup: r.backup, summary: r.summary });
     };
     const confirm = () => {
       if (!pending) return;
       onRestored(store.restore(pending.backup));
-      setMsg({ kind: "ok", text: `Wczytano kopię: ${describe(pending.summary)}.` });
+      setMsg({ kind: "ok", text: `Zaimportowano: ${describe(pending.summary)}.` });
       setPending(null);
     };
     const when = (iso: string) => {
@@ -307,30 +300,25 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
     return h(
       "div",
       { className: "popup-section popup-stack" },
-      h("div", { className: "popup-muted" }, "Kopia danych"),
+      h("div", { className: "popup-muted" }, "Kopia ustawień"),
       h(
         "div",
         { className: "popup-muted", style: { fontSize: "12px" } },
-        "Dane atlasu są zapisane tylko w tej przeglądarce. Kopia to plik ze wszystkim: przypisaniami obszarów i punktami kontrolnymi GPS, punktami i napisami miast, własnymi miejscami i ustawieniami. Wczytaj ją w innej przeglądarce albo na innym komputerze.",
+        "Dane atlasu są zapisane tylko w tej przeglądarce. Eksport zapisuje do pliku (z datą i godziną w nazwie) wszystko: przypisania obszarów i punkty kontrolne GPS, punkty i napisy miast, własne miejsca i ustawienia. Zaimportuj plik w innej przeglądarce albo na innym komputerze.",
       ),
       h(
         "div",
         { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
-        h(Button, { onClick: save }, "Zapisz kopię do pliku"),
-        h(
-          "label",
-          { className: "ad-file-btn" },
-          h("input", { type: "file", accept: ".json,application/json", onChange: pick }),
-          h("span", null, "Wczytaj kopię z pliku…"),
-        ),
+        h(Button, { variant: "ghost", onClick: save }, "Eksportuj do pliku"),
+        h(Button, { variant: "ghost", onClick: () => void pick() }, "Importuj z pliku"),
       ),
       pending &&
         h(
           "div",
           { className: "ad-restore" },
-          h("div", null, h("b", null, pending.file), `${when(pending.summary.created)} (plugin ${pending.summary.plugin})`),
-          h("div", null, `W kopii: ${describe(pending.summary)}.`),
-          h("div", { className: "ad-restore-warn" }, "Wczytanie zastąpi dane atlasu w tej przeglądarce. Obecnych nie da się potem przywrócić, więc jeśli chcesz je zachować, najpierw zapisz ich kopię."),
+          h("div", null, h("b", null, "Plik"), `${when(pending.summary.created)} (Atlas domen ${pending.summary.plugin})`),
+          h("div", null, `W pliku: ${describe(pending.summary)}.`),
+          h("div", { className: "ad-restore-warn" }, "Import zastąpi dane atlasu w tej przeglądarce. Obecnych nie da się potem przywrócić, więc jeśli chcesz je zachować, najpierw je wyeksportuj."),
           h(
             "div",
             { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
@@ -365,7 +353,7 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       h(
         "div",
         { className: "popup-muted", style: { fontSize: "12px" } },
-        "„Przywróć domyślne opcje” na dole zmienia tylko opcje z tego okna. Tutaj usuniesz to, co dodałeś albo poprawiłeś w atlasie.",
+        "Tu usuwasz punkty, obszary i miejsca zapisane w atlasie, także te wczytane z zestawu z pluginu. Zaznacz rodzaje i kliknij „Usuń zaznaczone…”. Liczba obok mówi, ile ich masz. Opcji z tego okna to nie zmienia: do tego służy „Przywróć domyślne opcje” na dole.",
       ),
       ...CLEAR_GROUPS.map((g) =>
         h(Check, {
@@ -426,6 +414,7 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
       store.set(next);
     };
     const place = BUTTON_PLACES.find((p) => p.value === values.button)!;
+    const start = START_VIEWS.find((v) => v.value === values.startView)!;
 
     return h(
       "div",
@@ -442,6 +431,20 @@ export function createSettingsContent(api: PluginApi, store: SettingsStore) {
             Select,
             { value: values.button, onChange: (e: { target: { value: string } }) => change({ button: e.target.value as Settings["button"] }) },
             ...BUTTON_PLACES.map((p) => h("option", { key: p.value, value: p.value }, p.label)),
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { className: "popup-section popup-stack" },
+        h("div", { className: "popup-muted" }, "Widok mapy"),
+        h(
+          FormField,
+          { label: "Widok po otwarciu atlasu", hint: start.hint },
+          h(
+            Select,
+            { value: values.startView, onChange: (e: { target: { value: string } }) => change({ startView: e.target.value as Settings["startView"] }) },
+            ...START_VIEWS.map((v) => h("option", { key: v.value, value: v.value }, v.label)),
           ),
         ),
       ),

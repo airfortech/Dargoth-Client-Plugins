@@ -40,6 +40,12 @@ export function fitScale(stage: Box, map: Box): number {
   return Math.min(stage.w / map.w, stage.h / map.h);
 }
 
+/** Skala, przy której mapa wypełnia całe okno (bez pasów; część mapy wychodzi poza okno). */
+export function coverScale(stage: Box, map: Box): number {
+  if (stage.w <= 0 || stage.h <= 0) return 1;
+  return Math.min(fitScale(stage, map) * MAX_ZOOM, Math.max(stage.w / map.w, stage.h / map.h));
+}
+
 /** Największe przybliżenie względem dopasowania. */
 export const MAX_ZOOM = 6;
 
